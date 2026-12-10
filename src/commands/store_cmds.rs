@@ -9,7 +9,7 @@ use crate::model::rules::is_interrupted;
 use crate::output;
 use crate::store::schema;
 
-pub fn info(ctx: &mut Ctx, json: bool) -> Result<(), AppError> {
+pub fn info(ctx: &mut Ctx) -> Result<(), AppError> {
     let size = fs::metadata(&ctx.store.path).map(|m| m.len()).unwrap_or(0);
     let active = ctx
         .snap
@@ -29,7 +29,7 @@ pub fn info(ctx: &mut Ctx, json: bool) -> Result<(), AppError> {
         .iter()
         .filter(|p| p.status == "running")
         .count();
-    if json {
+    if ctx.json {
         let value = serde_json::json!({
             "path": ctx.store.display_path(),
             "size": size,
@@ -77,7 +77,7 @@ struct Check {
     detail: String,
 }
 
-pub fn doctor(ctx: &mut Ctx, json: bool) -> Result<(), AppError> {
+pub fn doctor(ctx: &mut Ctx) -> Result<(), AppError> {
     let mut checks: Vec<Check> = Vec::new();
 
     checks.push(Check {
@@ -228,7 +228,7 @@ pub fn doctor(ctx: &mut Ctx, json: bool) -> Result<(), AppError> {
     });
 
     let failed = checks.iter().filter(|c| !c.ok).count();
-    if json {
+    if ctx.json {
         let list: Vec<serde_json::Value> = checks
             .iter()
             .map(|c| serde_json::json!({"check": c.name, "ok": c.ok, "detail": c.detail}))

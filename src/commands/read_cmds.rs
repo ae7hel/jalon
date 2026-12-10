@@ -10,7 +10,7 @@ use crate::model::{self, DecisionRec, EventRec, ProcessRec, TaskRec};
 use crate::output::{self, age, clock, date};
 use crate::store::schema;
 
-pub fn show(ctx: &mut Ctx, id: &str, json: bool) -> Result<(), AppError> {
+pub fn show(ctx: &mut Ctx, id: &str) -> Result<(), AppError> {
     let events = model::load_events(&mut ctx.db.conn)?;
     let events: Vec<&EventRec> = events.iter().filter(|e| e.target == id).take(10).collect();
 
@@ -33,7 +33,7 @@ pub fn show(ctx: &mut Ctx, id: &str, json: bool) -> Result<(), AppError> {
             ));
             rels.push(serde_json::json!({"direction": "in", "type": kind, "node": source}));
         }
-        if json {
+        if ctx.json {
             let event_values: Vec<serde_json::Value> = events
                 .iter()
                 .map(|e| {
@@ -115,7 +115,7 @@ pub fn show(ctx: &mut Ctx, id: &str, json: bool) -> Result<(), AppError> {
             ));
             rels.push(serde_json::json!({"direction": "in", "type": kind, "node": source}));
         }
-        if json {
+        if ctx.json {
             let event_values: Vec<serde_json::Value> = events
                 .iter()
                 .map(|e| {
@@ -169,7 +169,7 @@ pub fn show(ctx: &mut Ctx, id: &str, json: bool) -> Result<(), AppError> {
     }
 
     if let Some(p) = ctx.snap.process(id).cloned() {
-        if json {
+        if ctx.json {
             output::json_out(&serde_json::json!({
                 "id": p.id, "type": "process", "command": p.command, "cwd": p.cwd,
                 "status": p.status, "pid": p.pid, "proc_start": p.proc_start,
@@ -196,7 +196,7 @@ pub fn show(ctx: &mut Ctx, id: &str, json: bool) -> Result<(), AppError> {
     }
 
     if let Some(s) = ctx.snap.session(id).cloned() {
-        if json {
+        if ctx.json {
             output::json_out(&serde_json::json!({
                 "id": s.id, "type": "session", "model": s.model, "agent": s.agent,
                 "status": s.status, "started_at": s.started_at, "ended_at": s.ended_at,
@@ -280,7 +280,6 @@ pub fn list(
     all: bool,
     session: Option<&str>,
     limit: Option<usize>,
-    json: bool,
 ) -> Result<(), AppError> {
     let limit = limit.unwrap_or(50);
     if limit == 0 || limit > 1000 {
@@ -445,7 +444,7 @@ pub fn list(
         }
     }
 
-    if json {
+    if ctx.json {
         output::json_out(&serde_json::Value::Array(values));
     } else {
         for line in lines {
@@ -455,7 +454,7 @@ pub fn list(
     Ok(())
 }
 
-pub fn impact(ctx: &mut Ctx, id: &str, json: bool) -> Result<(), AppError> {
+pub fn impact(ctx: &mut Ctx, id: &str) -> Result<(), AppError> {
     let (kind, results) = if ctx.snap.task(id).is_some() {
         ("task", dependents(&ctx.snap, id, 50))
     } else if ctx.snap.decision(id).is_some() {
@@ -465,7 +464,7 @@ pub fn impact(ctx: &mut Ctx, id: &str, json: bool) -> Result<(), AppError> {
     } else {
         return Err(AppError::unknown_id(id));
     };
-    if json {
+    if ctx.json {
         let list: Vec<serde_json::Value> = results
             .iter()
             .map(|(depth, node)| {
@@ -498,7 +497,6 @@ pub fn log(
     session: Option<&str>,
     target: Option<&str>,
     kind: Option<&str>,
-    json: bool,
 ) -> Result<(), AppError> {
     let limit = limit.unwrap_or(20);
     if limit == 0 || limit > 1000 {
@@ -523,7 +521,7 @@ pub fn log(
         .take(limit)
         .collect();
     selected.sort_by_key(|e| std::cmp::Reverse(e.seq));
-    if json {
+    if ctx.json {
         let list: Vec<serde_json::Value> = selected
             .iter()
             .map(|e| {
@@ -550,7 +548,7 @@ pub fn log(
     Ok(())
 }
 
-pub fn file(ctx: &mut Ctx, path: &str, all: bool, json: bool) -> Result<(), AppError> {
+pub fn file(ctx: &mut Ctx, path: &str, all: bool) -> Result<(), AppError> {
     let normalized = normalize_path(&ctx.store.root, path)?;
     let mut lines: Vec<String> = Vec::new();
     let mut values: Vec<serde_json::Value> = Vec::new();
@@ -574,7 +572,7 @@ pub fn file(ctx: &mut Ctx, path: &str, all: bool, json: bool) -> Result<(), AppE
             values.push(serde_json::json!({"id": d.id, "type": "decision", "title": d.title}));
         }
     }
-    if json {
+    if ctx.json {
         output::json_out(&serde_json::json!({"path": normalized, "items": values}));
     } else {
         for line in lines {

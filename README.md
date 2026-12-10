@@ -24,12 +24,35 @@ The relationships that matter:
 
 ## Setup and run
 
-Prerequisites: Linux or macOS, and Rust 1.99 or newer (the minimum of `relate` 1.6) with `cargo`; the only other requirement is a C library, which every system has.
+Jalon is developed and tested on **Arch Linux (x86_64)** only. macOS and other Linux distributions are supported by the design, and the CI builds them, but the author has not run them: report what you find on another system.
+
+### Install from the release assets
 
 ```bash
-cargo build --release
-export PATH="$PWD/target/release:$PATH"
+curl -fsSL https://raw.githubusercontent.com/ae7hel/jalon/main/install.sh | sh
+jalon --version
+```
 
+`install.sh` reads `uname` to pick the asset of the platform, downloads `jalon-<target>` and `jalon-<target>.sha256` from the latest release, refuses a checksum mismatch, installs the executable into `~/.local/bin` and adds the completion of `bash`, `zsh` or `fish` to the profile. Run the same line again, or `jalon update`, to upgrade. If you prefer to read a script before running it, download `install.sh`, read it, then run `sh install.sh`; `--help`, `--install-dir DIR`, `--version TAG` and `--no-completion` are documented there.
+
+### Build it on your own machine
+
+The only requirement is Rust 1.99 or newer (the minimum of `relate` 1.6), a C library and `curl` for the installer. On Arch Linux:
+
+```bash
+sudo pacman -S --needed base-devel curl
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+git clone https://github.com/ae7hel/jalon && cd jalon
+cargo build --release
+install -Dm755 target/release/jalon "$HOME/.local/bin/jalon"
+jalon completions bash > "$HOME/.local/share/bash-completion/completions/jalon"
+```
+
+The same three commands (`cargo build --release`, copy the binary, install the completion) work on any Linux or macOS machine with a stable toolchain. Nothing is compiled for another platform: build on the machine that runs Jalon.
+
+### First result
+
+```bash
 mkdir my-project && cd my-project
 jalon init --agent-file AGENTS.md      # creates .jalon/graph.rl and installs the agent rules
 jalon start --model sonnet --agent claude-code
@@ -40,6 +63,19 @@ jalon brief
 ```
 
 Commands that write need an active session; `jalon start` creates one. `jalon end --kill` (or `--detach`) closes it and writes `.jalon/graph.rl.bak`.
+
+### Help, completion and update
+
+```bash
+jalon help                  # every command
+jalon help add task         # the options of a command
+jalon add task --help       # the same text
+jalon completions fish > ~/.config/fish/completions/jalon.fish
+jalon update --check        # is a newer release published?
+jalon update                # install it, through install.sh
+```
+
+Every command accepts `--json`, before or after the command name.
 
 The committed demo graph, built with the commands above by `demo/seed.sh`:
 
@@ -64,9 +100,10 @@ add decision | decide | reject | supersede
 link unlink archive unarchive
 run reconcile kill adopt
 show list impact log file
+help [COMMAND...] completions bash|zsh|fish update [--check]
 ```
 
-Every command accepts `--help`. `jalon info` prints the store path, its size, the schema version, the project id, the linked Relate version and node counts; `jalon doctor` checks the store and prints one line per check.
+`jalon info` prints the store path, its size, the schema version, the project id, the linked Relate version and node counts; `jalon doctor` checks the store and prints one line per check.
 
 ## Development
 
@@ -74,7 +111,7 @@ Every command accepts `--help`. `jalon info` prints the store path, its size, th
 cargo fmt --all --check
 cargo clippy --all-targets -- -D warnings
 cargo test
-cargo test --test concurrency      # one integration test file
+cargo test --test cli --test json --test security --test install
 ```
 
 The layout, the milestones, the hard rules and the git workflow are in `AGENTS.md`; the behaviour is specified in `SPEC.md`; the dependencies are listed in `DEPENDENCIES.md`.

@@ -21,7 +21,7 @@ These rules have no exception. A change that breaks one is rejected.
 
 ### Embedding
 
-- **H1.** Jalon uses Relate only as the Rust library `relate`, linked into the executable. Never start the `relate` program, never use `relate serve`, Bolt, HTTP or MCP, never open a network connection. No code path may run `Command::new("relate")`.
+- **H1.** Jalon uses Relate only as the Rust library `relate`, linked into the executable. Never start the `relate` program, never use `relate serve`, Bolt, HTTP or MCP. The store never reaches the network. The only network access is `jalon update` and `install.sh`, which run the system `curl` on the official release; no HTTP client is linked. No code path may run `Command::new("relate")`.
 - **H2.** The store is one file, `.jalon/graph.rl`. Never use a directory store.
 - **H3.** Every command takes the lock on `.jalon/lock`, or on `<store>.lock` for a store named by `--store` or `JALON_STORE` (SPEC 3.4), before it opens the store and releases it after it closes the store (SPEC 3.6). `jalon run` never holds the lock while its child process runs (SPEC 7.1).
 
@@ -91,6 +91,7 @@ These rules have no exception. A change that breaks one is rejected.
 | Reading commands and the event log | 4.6, 5.6, 9.10 |
 | The brief | 5.6, 8 |
 | Processes | 7, 9.9 |
+| Help, completion, update, installation | 9.1, 9.11, 12 |
 | Sharing and schema versions | 3.8, 3.9, 9.4 |
 | Agent contract | 10 |
 | Tests | 11 |
@@ -106,6 +107,7 @@ jalon/
 ├── DEPENDENCIES.md            Register of dependencies and proposals (section 8)
 ├── README.md                  Public documentation, owned by the agents (section 9)
 ├── LICENSE                    MIT
+├── install.sh                 Release installer: asset download, sha256 check, completion injection
 ├── Cargo.toml                 Crate `jalon` (library and binary); the dependencies of DEPENDENCIES.md
 ├── Cargo.lock                 Committed; pins the `relate` version
 ├── rust-toolchain.toml        Stable channel, minimum Rust 1.99 (the minimum of `relate` 1.6)
@@ -123,6 +125,8 @@ jalon/
 │   ├── output.rs              Text and JSON rendering, relative ages (SPEC 3.11, 9.1)
 │   ├── session.rs             Session resolution (SPEC 6.2)
 │   ├── brief.rs               Brief building and rendering (SPEC 8)
+│   ├── completions.rs         bash, zsh and fish completion scripts (SPEC 9.11)
+│   ├── update.rs              `jalon update`, through the official installer (SPEC 9.11)
 │   ├── agent_block.rs         The text installed by `init --agent-file` (SPEC 10.2)
 │   ├── store/
 │   │   ├── mod.rs             Discovery, open and close, backup, restore, export, migration
@@ -156,6 +160,10 @@ jalon/
 │   ├── processes.rs           P1 to P3
 │   ├── brief.rs               B1, B2
 │   ├── output.rs              O1, O2
+│   ├── cli.rs                 Every command of SPEC 9 runs at least once
+│   ├── json.rs                Global `--json` on every command
+│   ├── security.rs            Query injection, paths, invalid values
+│   ├── install.rs             install.sh and `jalon update` on local assets
 │   ├── readme.rs              README follows the template (section 9)
 │   └── dependencies.rs        Cargo.toml matches DEPENDENCIES.md (section 8)
 └── demo/
@@ -194,6 +202,7 @@ add decision | decide | reject | supersede
 link unlink archive unarchive
 run reconcile kill adopt
 show list impact log file
+help completions update
 ```
 
 ## 6. Git workflow
@@ -348,7 +357,7 @@ The hackathon wording to satisfy: "Your README must answer one question directly
 | `# Jalon` and the pitch | The heading is `# Jalon`. The pitch is one line, for example: "Jalon keeps the state of your agents' work in one graph file, so a new session resumes in seconds after a cut." |
 | `## Use case` | The three problems (power and connection cuts, model switching, orphan processes) in a few lines. Then the relationships that matter and what each one gives: `DEPENDS_ON` gives blocked and ready tasks and the unblock count; `BASED_ON` and `SUPERSEDES` give the decisions in force and the doubtful items; `SERVES` and `CREATED` give the owner of each process and so the orphans; `TOUCHES` links work to files; `SUBTASK_OF` gives the breakdown of a task |
 | `## How it uses Relate` | `- Mode: single file`. `- Why this mode:` one file `.jalon/graph.rl` is portable (committed, copied or shared with `jalon export`), survives a cut (fsync'd write-ahead log), can be inspected by anyone, and needs no server; a directory spreads the state over many files; memory loses it at exit. `- What the graph models:` the node types and relationships of SPEC 4, and the questions the graph answers. A sentence states that Relate is embedded in the `jalon` executable as a library and that the `relate` program is not needed |
-| `## Setup and run` | Prerequisites (Linux or macOS; the release binary, or Rust 1.99 or newer and `cargo build --release`). The install steps. The commands to a first result: `jalon init`, `jalon start`, `jalon add task`, `jalon take`, `jalon done`, `jalon brief`. The command that shows the demo: `jalon --store demo/graph.rl brief` |
+| `## Setup and run` | Prerequisites (Linux or macOS; the development machines are Arch Linux, so that is the only platform the README claims as tested). The `curl` install from the release assets, the completion, `jalon update`, and the build from source for another machine (`rustup`, `cargo build --release`). The commands to a first result: `jalon init`, `jalon start`, `jalon add task`, `jalon take`, `jalon done`, `jalon brief`. The command that shows the demo: `jalon --store demo/graph.rl brief` |
 | `## Where the data lives` | `demo/graph.rl`, the committed demo store, and `.jalon/graph.rl` in any project after `jalon init`. How to inspect it |
 
 ### 9.4 Extra sections
@@ -365,6 +374,7 @@ After the five sections, the README may continue with short sections: `## Comman
 | Install or build steps, platforms or dependencies change | `Setup and run` |
 | The demo store changes | `Setup and run` and `Where the data lives` |
 | A milestone is merged | Read the whole README again and correct whatever is now false |
+| The install, completion or update changes | `Setup and run` and `Commands` |
 
 ### 9.6 Before every pull request
 
@@ -476,6 +486,8 @@ cargo test                                   # all tests
 cargo test --lib                             # unit tests
 cargo test --test concurrency                # one integration test file
 cargo test --test readme --test dependencies # repository checks
+cargo test --test cli --test json --test security --test install # commands, JSON, hardening, installer
+sh -n install.sh                             # installer syntax
 cargo fmt --all                              # format
 cargo clippy --all-targets -- -D warnings    # lint
 ```

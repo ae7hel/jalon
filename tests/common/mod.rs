@@ -39,13 +39,23 @@ impl Project {
         self.command().args(args).output().expect("run jalon")
     }
 
+    /// Runs the executable with extra environment variables.
+    pub fn output_with_env(&self, args: &[&str], envs: &[(&str, &str)]) -> Output {
+        let mut command = self.command();
+        for (key, value) in envs {
+            command.env(key, value);
+        }
+        command.args(args).output().expect("run jalon")
+    }
+
     /// Runs a command that must succeed and returns its standard output.
     pub fn ok(&self, args: &[&str]) -> String {
         let output = self.output(args);
         assert!(
             output.status.success(),
-            "jalon {:?} failed: {}",
+            "jalon {:?} failed:\nstdout: {}\nstderr: {}",
             args,
+            String::from_utf8_lossy(&output.stdout),
             String::from_utf8_lossy(&output.stderr)
         );
         String::from_utf8_lossy(&output.stdout).to_string()
@@ -100,6 +110,28 @@ impl Drop for Project {
     }
 }
 
+/// Reads the string value of the first `"key":"value"` of a JSON output.
+pub fn json_string(output: &str, key: &str) -> String {
+    let needle = format!("\"{key}\":\"");
+    let rest = output
+        .split_once(&needle)
+        .unwrap_or_else(|| panic!("no {needle} in {output:?}"))
+        .1;
+    rest.split('"').next().unwrap_or("").to_string()
+}
+
+/// The session id of the `START` line printed by `jalon start`.
+pub fn session_from(output: &str) -> String {
+    let line = output
+        .lines()
+        .find(|l| l.starts_with("START"))
+        .unwrap_or_else(|| panic!("no START line in {output:?}"));
+    line.split_whitespace()
+        .nth(1)
+        .unwrap_or_else(|| panic!("no id on the START line: {line:?}"))
+        .to_string()
+}
+
 pub fn id_from(verb: &str, output: &str) -> String {
     let line = output
         .lines()
@@ -144,6 +176,158 @@ pub fn live_pid(p: &Project) -> Option<i64> {
         Some(pid)
     } else {
         None
+    }
+}
+
+/// A small JSON validator: tests use only the standard library (H25), so they
+/// cannot lean on `serde_json` to check that an output parses.
+pub fn json_is_valid(text: &str) -> bool {
+    let mut parser = JsonParser {
+        bytes: text.trim().as_bytes(),
+        pos: 0,
+    };
+    parser.value() && parser.pos == parser.bytes.len()
+}
+
+struct JsonParser<'a> {
+    bytes: &'a [u8],
+    pos: usize,
+}
+
+impl JsonParser<'_> {
+    fn peek(&self) -> Option<u8> {
+        self.bytes.get(self.pos).copied()
+    }
+
+    fn skip_space(&mut self) {
+        while matches!(self.peek(), Some(b' ' | b'\t' | b'\n' | b'\r')) {
+            self.pos += 1;
+        }
+    }
+
+    fn value(&mut self) -> bool {
+        self.skip_space();
+        match self.peek() {
+            Some(b'{') => self.object(),
+            Some(b'[') => self.array(),
+            Some(b'"') => self.string(),
+            Some(b't') => self.literal("true"),
+            Some(b'f') => self.literal("false"),
+            Some(b'n') => self.literal("null"),
+            Some(c) if c == b'-' || c.is_ascii_digit() => self.number(),
+            _ => false,
+        }
+    }
+
+    fn literal(&mut self, word: &str) -> bool {
+        if self.bytes[self.pos..].starts_with(word.as_bytes()) {
+            self.pos += word.len();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn number(&mut self) -> bool {
+        let start = self.pos;
+        if self.peek() == Some(b'-') {
+            self.pos += 1;
+        }
+        while matches!(self.peek(), Some(c) if c.is_ascii_digit()) {
+            self.pos += 1;
+        }
+        if self.peek() == Some(b'.') {
+            self.pos += 1;
+            while matches!(self.peek(), Some(c) if c.is_ascii_digit()) {
+                self.pos += 1;
+            }
+        }
+        if matches!(self.peek(), Some(b'e' | b'E')) {
+            self.pos += 1;
+            if matches!(self.peek(), Some(b'+' | b'-')) {
+                self.pos += 1;
+            }
+            while matches!(self.peek(), Some(c) if c.is_ascii_digit()) {
+                self.pos += 1;
+            }
+        }
+        self.pos > start
+    }
+
+    fn string(&mut self) -> bool {
+        self.pos += 1;
+        loop {
+            match self.peek() {
+                None => return false,
+                Some(b'"') => {
+                    self.pos += 1;
+                    return true;
+                }
+                Some(b'\\') => {
+                    self.pos += 1;
+                    if self.peek().is_none() {
+                        return false;
+                    }
+                    self.pos += 1;
+                }
+                Some(_) => self.pos += 1,
+            }
+        }
+    }
+
+    fn array(&mut self) -> bool {
+        self.pos += 1;
+        self.skip_space();
+        if self.peek() == Some(b']') {
+            self.pos += 1;
+            return true;
+        }
+        loop {
+            if !self.value() {
+                return false;
+            }
+            self.skip_space();
+            match self.peek() {
+                Some(b',') => self.pos += 1,
+                Some(b']') => {
+                    self.pos += 1;
+                    return true;
+                }
+                _ => return false,
+            }
+        }
+    }
+
+    fn object(&mut self) -> bool {
+        self.pos += 1;
+        self.skip_space();
+        if self.peek() == Some(b'}') {
+            self.pos += 1;
+            return true;
+        }
+        loop {
+            self.skip_space();
+            if self.peek() != Some(b'"') || !self.string() {
+                return false;
+            }
+            self.skip_space();
+            if self.peek() != Some(b':') {
+                return false;
+            }
+            self.pos += 1;
+            if !self.value() {
+                return false;
+            }
+            self.skip_space();
+            match self.peek() {
+                Some(b',') => self.pos += 1,
+                Some(b'}') => {
+                    self.pos += 1;
+                    return true;
+                }
+                _ => return false,
+            }
+        }
     }
 }
 

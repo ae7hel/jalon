@@ -7,12 +7,14 @@ pub mod agent_block;
 pub mod brief;
 pub mod cli;
 pub mod commands;
+pub mod completions;
 pub mod error;
 pub mod model;
 pub mod output;
 pub mod process;
 pub mod session;
 pub mod store;
+pub mod update;
 
 pub fn run() -> i32 {
     let parsed = cli::Cli::try_parse();
@@ -23,10 +25,14 @@ pub fn run() -> i32 {
             return error.exit_code();
         }
     };
-    let json = commands::is_json(&parsed.command);
+    // One output mode for the whole run (SPEC 9.1: `--json` is global).
+    output::set_json(parsed.json);
     match commands::dispatch(parsed) {
-        Ok(()) => 0,
-        Err(error) => output::failed(&error, json),
+        Ok(()) => {
+            output::flush();
+            0
+        }
+        Err(error) => output::failed(&error, output::json_mode()),
     }
 }
 

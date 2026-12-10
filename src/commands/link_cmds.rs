@@ -21,15 +21,21 @@ pub fn link(
 ) -> Result<(), AppError> {
     session_id(ctx, session)?;
     let kind = relationship.to_uppercase();
+    // SPEC 4.4: a file path is stored relative to the project root, with no
+    // `.` or `..` segment, and a path outside the root is refused. Every
+    // command that takes a path normalizes it the same way.
+    let target = match kind.as_str() {
+        schema::TOUCHES => crate::commands::normalize_path(&ctx.store.root, to)?,
+        _ => to.to_string(),
+    };
     validate_link(&ctx.snap, from, &kind, to)?;
     if kind == schema::TOUCHES {
-        let path = to.to_string();
-        crate::commands::touch_file(ctx, from, &path)?;
+        crate::commands::touch_file(ctx, from, &target)?;
     } else {
         add_link(ctx, from, &kind, to)?;
     }
     ctx.touch()?;
-    ok_line("linked", &format!("{from} {kind} {to}"));
+    ok_line("linked", &format!("{from} {kind} {target}"));
     Ok(())
 }
 
@@ -135,14 +141,20 @@ pub fn unlink(
             "CREATED and SUPERSEDES are never removed",
         ));
     }
-    if !ctx.snap.has_edge(from, &kind, to) {
+    // SPEC 4.4 again: the stored path is the normalized one, so `unlink`
+    // normalizes before it looks the edge up.
+    let target = match kind.as_str() {
+        schema::TOUCHES => crate::commands::normalize_path(&ctx.store.root, to)?,
+        _ => to.to_string(),
+    };
+    if !ctx.snap.has_edge(from, &kind, &target) {
         return Err(AppError::invalid_value(format!(
-            "{from} has no {kind} link to {to}"
+            "{from} has no {kind} link to {target}"
         )));
     }
     let mut p = query::params();
     query::put_str(&mut p, "from", from);
-    query::put_str(&mut p, "to", to);
+    query::put_str(&mut p, "to", &target);
     let query = match kind.as_str() {
         schema::DEPENDS_ON => "MATCH (a {id: $from})-[r:DEPENDS_ON]->(b {id: $to}) DELETE r",
         schema::SUBTASK_OF => "MATCH (a {id: $from})-[r:SUBTASK_OF]->(b {id: $to}) DELETE r",
@@ -153,10 +165,10 @@ pub fn unlink(
     ctx.exec(query, p)?;
     ctx.snap
         .edges
-        .retain(|e| !(e.from == from && e.kind == kind && e.to == to));
-    ctx.event("unlinked", from, &format!("{kind} {to}"))?;
+        .retain(|e| !(e.from == from && e.kind == kind && e.to == target));
+    ctx.event("unlinked", from, &format!("{kind} {target}"))?;
     ctx.touch()?;
-    ok_line("unlinked", &format!("{from} {kind} {to}"));
+    ok_line("unlinked", &format!("{from} {kind} {target}"));
     Ok(())
 }
 

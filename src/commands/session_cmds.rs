@@ -48,7 +48,7 @@ pub fn start(ctx: &mut Ctx, args: StartArgs) -> Result<(), AppError> {
         current.as_ref(),
     );
     let caps = if args.full { brief::FULL } else { brief::SMALL };
-    if args.json {
+    if ctx.json {
         let mut value = brief::render_json(&built, caps, current.as_ref());
         if let Some(s) = current.as_ref() {
             value["session"] = serde_json::json!({
@@ -73,7 +73,6 @@ pub fn brief(
     ctx: &mut Ctx,
     _small: bool,
     full: bool,
-    json: bool,
     session: Option<&str>,
 ) -> Result<(), AppError> {
     let named = session
@@ -91,7 +90,7 @@ pub fn brief(
         current.as_ref(),
     );
     let caps = if full { brief::FULL } else { brief::SMALL };
-    if json {
+    if ctx.json {
         let value = brief::render_json(&built, caps, None);
         output::json_out(&value);
         return Ok(());

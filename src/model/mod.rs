@@ -234,7 +234,9 @@ const Q_SESSIONS: &str = "MATCH (s:Session) RETURN s.id, s.model, s.agent, s.sta
 const Q_FILES: &str = "MATCH (f:File) RETURN f.path";
 const Q_META: &str =
     "MATCH (m:Meta) RETURN m.schema_version, m.project_id, m.created_at, m.next_seq";
-const Q_EDGE_NODES: &str = "MATCH (a)-[r]->(b) RETURN a.id, type(r), b.id";
+// `File` nodes have a `path`, not an `id`: the first query must skip them,
+// or every touched file also produced an edge with an empty target.
+const Q_EDGE_NODES: &str = "MATCH (a)-[r]->(b) WHERE b.id IS NOT NULL RETURN a.id, type(r), b.id";
 const Q_EDGE_TO_FILE: &str = "MATCH (a)-[r]->(b:File) RETURN a.id, type(r), b.path";
 const Q_EVENTS: &str = "MATCH (e:Event) RETURN e.seq, e.at, e.kind, e.target, e.session, e.detail";
 
