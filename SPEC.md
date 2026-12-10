@@ -30,7 +30,7 @@ Session context is volatile; project state is not. The state lives in a durable 
 - No web interface: Jalon is a terminal tool.
 - No sprints, estimates or assignees: humans and agents have the same rights.
 - No contradiction detection: coherence comes from showing the agent the active, rejected and superseded decisions.
-- No server, daemon, network access, accounts or cloud sync.
+- No server, daemon, accounts or cloud sync. The store and every command work offline; the only network access is `jalon update` and `install.sh`, which download a release.
 - No merging of two stores.
 - No deletion of data.
 - No native Windows support: Jalon runs on Windows through WSL.
@@ -505,16 +505,16 @@ The interface is the `jalon` command line: `jalon <command> [arguments] [options
 
 | Item | Rule |
 | --- | --- |
-| Options for every command | `--store PATH` (section 3.5), `--help`, `--version` |
-| Options of one command | Exactly the options of its row in sections 9.4 to 9.10. `--json` is not universal: a command accepts it only where its row lists it |
+| Options for every command | `--store PATH` (section 3.5), `--json`, `--help`, `--version` |
+| Options of one command | Exactly the options of its row in sections 9.4 to 9.11. `--json` is global (section 9.11) |
 | Session option | Every command that needs a session (section 6.2) accepts `--session ID`; `list` and `log` also accept it, as a filter |
 | Ids | Comma-separated lists of ids have no spaces: `t-4f2a,t-81be` |
 | Free text | Titles, bodies, reasons and notes are single arguments, quoted by the shell |
 | Paths | `--files` takes comma-separated paths, normalized as in section 4.4 |
 | Output | Compact plain text, no colors, no progress output. With `--json`, one JSON object, or one array for lists, whose field names are the property names of section 4.3 |
-| Confirmation | A command that changes the graph prints one line, `ok: <verb> <ids>`, for example `ok: added t-4f2a` |
+| Confirmation | A command that changes the graph prints one line, `ok: <verb> <ids>`, for example `ok: added t-4f2a`. With `--json` it prints `{"ok":true,"action":"<verb>","ids":"<ids>"}` instead |
 | `WHEN` values | A duration (`30m`, `2h`, `7d`), a UTC date (`2025-01-31`) or a UTC timestamp (`2025-01-31T14:30:00Z`) |
-| Help | `jalon <command> --help` prints the synopsis and every option of the command |
+| Help | `jalon --help`, `jalon help [COMMAND...]` and `jalon <command> --help` print the synopsis and every option of the command |
 
 ### 9.2 Exit codes
 
@@ -552,6 +552,7 @@ An error prints two lines on standard error: `error: <what went wrong>` and `fix
 | `file_exists` | The target file or store already exists |
 | `backup_missing` | `restore` finds no backup |
 | `process_error` | A process could not be ended or adopted |
+| `update_failed` | `jalon update` could not read the release or its installer |
 
 ### 9.4 Store commands
 
@@ -630,6 +631,18 @@ None of these commands needs a session or changes the graph. By default archived
 | `jalon file PATH` | `--all`, `--json` | Lists the tasks and decisions that touch the file, one line each. PATH is normalized as in section 4.4. `--all` includes archived items. |
 
 The line of `list` is `<id> <state> P<priority> <title>` for tasks, `<id> <state> <title>` for decisions, `<id> <state> pid <pid> "<command>"` for processes, `<id> <state> <model>/<agent> <age>` for sessions and the path for files. The state of a task or decision line is its stored state, or `blocked`, `ready` or `superseded` when that computed state applies.
+
+### 9.11 Help, completion, update and installation
+
+These commands need no store and change no graph.
+
+| Command | Options | Behavior |
+| --- | --- | --- |
+| `jalon help [COMMAND...]` | | Prints the general help, or the help of a command and its subcommands, and exits 0. `jalon <command> --help` prints the same text. |
+| `jalon completions SHELL` | `--json` | Prints the completion script of `bash`, `zsh` or `fish` on standard output. Any other shell is refused with `invalid_value`. The script lists every command and every option of this specification. |
+| `jalon update` | `--check`, `--json` | Downloads the official `install.sh` with `curl` and runs it with `--update`, so the script verifies the checksum and installs the newer release. `--check` only reads the latest release tag and reports whether it is newer; it changes nothing. The executable links no HTTP client. |
+
+`install.sh` at the root of the repository installs a release without Rust: `sh install.sh [--version TAG] [--install-dir DIR] [--no-completion] [--update]`. It reads `uname` to choose the asset of the platform, downloads `jalon-<target>` and `jalon-<target>.sha256` from the release, refuses a checksum mismatch, installs the executable into `~/.local/bin` or `--install-dir`, and adds one completion block to the profile of `bash` or `zsh`, or the completion file of `fish`. Running it twice leaves one block. Environment variables: `JALON_REPO`, `JALON_INSTALL_DIR`, `JALON_DOWNLOAD_BASE`, `JALON_LATEST_URL`, `JALON_SHELL`, `JALON_RC_FILE`, `JALON_TARGET`.
 
 ## 10. Agent contract
 
@@ -719,7 +732,8 @@ A build conforms to this specification when every criterion below holds on each 
 | Database | The `relate` crate from crates.io, version 1.6, used through its library interface only (section 3.1). The exact version is pinned in `Cargo.lock` |
 | Queries | Cypher, with every value passed as a bound parameter. No value is ever concatenated into query text |
 | Dependencies | `relate`, `clap` (command-line parsing and `--help`), `serde_json` (JSON output), `rand` (ids), `libc` (locking, sessions, process groups, signals) and `sysinfo` (process existence, start time, memory, CPU time and machine boot time). No other dependency |
-| Execution model | Synchronous code. No async runtime and no network library |
+| Execution model | Synchronous code. No async runtime and no network library: `jalon update` runs the system `curl` on the official install script, and nothing else reaches the network |
+| Installation | `install.sh` downloads the release asset of the platform, verifies its sha256 checksum and installs it, with the shell completion |
 | Crate and executable | Both named `jalon`. Each target is built with `cargo build --release` on a machine of that target, without cross-compilation |
 | Tests | Every criterion of section 11 is an automated integration test run by `cargo test` on each target |
 | License | MIT |
