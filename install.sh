@@ -11,12 +11,16 @@
 # Options:
 #   --version TAG      install this release (for example v0.1.0) instead of the latest
 #   --install-dir DIR  install into DIR instead of ~/.local/bin
+#   --local            install the build of this repository, without network
+#   --no-build         with --local, use target/release/jalon as it is
+#   --uninstall        remove the executable and the shell completions
 #   --no-completion    do not touch the shell profile
 #   --update           install only when the release is newer than the installed jalon
 #   --help             print this text
 #
 # Environment: JALON_REPO (default ae7hel/jalon), JALON_INSTALL_DIR,
-# JALON_DOWNLOAD_BASE, JALON_LATEST_URL, JALON_SHELL, JALON_RC_FILE.
+# JALON_SOURCE_DIR, JALON_DOWNLOAD_BASE, JALON_LATEST_URL, JALON_SHELL,
+# JALON_RC_FILE.
 
 set -eu
 
@@ -25,6 +29,9 @@ VERSION=""
 INSTALL_DIR="${JALON_INSTALL_DIR:-$HOME/.local/bin}"
 COMPLETION=1
 UPDATE_ONLY=0
+LOCAL=0
+BUILD=1
+UNINSTALL=0
 MARK_BEGIN="# >>> jalon completion >>>"
 MARK_END="# <<< jalon completion <<<"
 
@@ -37,12 +44,22 @@ Install jalon from the GitHub release assets.
 Options:
   --version TAG      install this release (for example v0.1.0) instead of the latest
   --install-dir DIR  install into DIR instead of ~/.local/bin
+  --local            install the build of this repository, without network
+  --no-build         with --local, use target/release/jalon as it is
+  --uninstall        remove the executable and the shell completions
   --no-completion    do not touch the shell profile
   --update           install only when the release is newer than the installed jalon
   --help             print this text
 
+Installing locally, from a clone of the repository:
+
+  ./install.sh --local              # cargo build --release, then install
+  ./install.sh --local --no-build   # install target/release/jalon as it is
+  ./install.sh --uninstall          # remove the executable and the completions
+
 Environment: JALON_REPO (default ae7hel/jalon), JALON_INSTALL_DIR,
-JALON_DOWNLOAD_BASE, JALON_LATEST_URL, JALON_SHELL, JALON_RC_FILE.
+JALON_SOURCE_DIR, JALON_DOWNLOAD_BASE, JALON_LATEST_URL, JALON_SHELL,
+JALON_RC_FILE.
 EOF
 }
 
@@ -64,6 +81,18 @@ while [ $# -gt 0 ]; do
             ;;
         --update)
             UPDATE_ONLY=1
+            shift
+            ;;
+        --local)
+            LOCAL=1
+            shift
+            ;;
+        --no-build)
+            BUILD=0
+            shift
+            ;;
+        --uninstall)
+            UNINSTALL=1
             shift
             ;;
         --help|-h)
@@ -188,6 +217,58 @@ latest_version() {
     printf '%s\n' "$tag"
 }
 
+script_dir() {
+    # The directory of this script, or the current one when it is piped into sh.
+    case "${0:-}" in
+        */*) printf '%s\n' "$(cd -- "$(dirname -- "$0")" && pwd)" ;;
+        *) pwd ;;
+    esac
+}
+
+strip_completion() {
+    # strip_completion FILE: drop the jalon block; succeeds when it removed one.
+    [ -f "$1" ] || return 1
+    grep -qxF "$MARK_BEGIN" "$1" 2>/dev/null || return 1
+    clean="$1.jalon.$$"
+    awk -v b="$MARK_BEGIN" -v e="$MARK_END" '
+        $0 == b {skip = 1; next}
+        $0 == e {skip = 0; next}
+        skip != 1 {print}
+    ' "$1" > "$clean"
+    mv "$clean" "$1"
+    return 0
+}
+
+uninstall() {
+    binary="$INSTALL_DIR/jalon"
+    if [ -e "$binary" ]; then
+        rm -f "$binary" || fail "$binary could not be removed" "remove it by hand"
+        echo "removed $binary"
+    else
+        echo "nothing installed at $binary"
+    fi
+    set -- "$HOME/.bashrc" "${ZDOTDIR:-$HOME}/.zshrc"
+    if [ -n "${JALON_RC_FILE:-}" ]; then
+        set -- "$@" "$JALON_RC_FILE"
+    fi
+    for rc in "$@"; do
+        if strip_completion "$rc"; then
+            echo "removed the completion block from $rc"
+        fi
+    done
+    zfunc="${ZDOTDIR:-$HOME}/.zfunc/_jalon"
+    if [ -f "$zfunc" ]; then
+        rm -f "$zfunc"
+        echo "removed $zfunc"
+    fi
+    fish_completion="${XDG_CONFIG_HOME:-$HOME/.config}/fish/completions/jalon.fish"
+    if [ -f "$fish_completion" ]; then
+        rm -f "$fish_completion"
+        echo "removed $fish_completion"
+    fi
+    echo "jalon is uninstalled; no store was touched: .jalon/ stays in each project and demo/graph.rl stays in this repository"
+}
+
 add_completion() {
     shell="${JALON_SHELL:-$(basename "${SHELL:-sh}")}"
     case "$shell" in
@@ -230,50 +311,75 @@ add_completion() {
     echo "added the $shell completion to $rc"
 }
 
-need uname
-target="$(detect_target)"
-tag="$(latest_version)"
-latest="${tag#v}"
-current="$(installed_version | tr -d '[:space:]')"
-
-if [ "$UPDATE_ONLY" -eq 1 ] && [ -n "$current" ] && ! is_newer "$latest" "$current"; then
-    echo "jalon $current is up to date (latest release $tag)"
+if [ "$UNINSTALL" -eq 1 ]; then
+    uninstall
     exit 0
 fi
 
-if [ -n "${JALON_DOWNLOAD_BASE:-}" ]; then
-    base="$JALON_DOWNLOAD_BASE"
-elif [ -n "$VERSION" ]; then
-    base="https://github.com/$JALON_REPO/releases/download/$tag"
-else
-    base="https://github.com/$JALON_REPO/releases/latest/download"
+if [ "$LOCAL" -eq 0 ] && [ "$BUILD" -eq 0 ]; then
+    echo "error: --no-build needs --local" >&2
+    exit 2
 fi
 
-asset="jalon-$target"
-tmpdir="$(mktemp -d 2>/dev/null || mktemp -d -t jalon)"
-trap 'rm -rf "$tmpdir"' EXIT INT TERM
+need uname
 
-echo "downloading $asset $tag for $target"
-get "$base/$asset" "$tmpdir/$asset"
-get "$base/$asset.sha256" "$tmpdir/$asset.sha256"
-expected="$(awk '{print $1}' "$tmpdir/$asset.sha256" | head -n 1)"
-actual="$(sha256_of "$tmpdir/$asset")"
-case "$expected" in
-    [0-9a-f]*) ;;
-    *) fail "the checksum file is empty or malformed" "download $asset by hand and verify it against $asset.sha256" ;;
-esac
-if [ "$expected" != "$actual" ]; then
-    fail "the checksum of $asset does not match" "the download is corrupt or has been tampered with; run the installer again"
+if [ "$LOCAL" -eq 1 ]; then
+    source_dir="${JALON_SOURCE_DIR:-$(script_dir)}"
+    if [ "$BUILD" -eq 1 ]; then
+        [ -f "$source_dir/Cargo.toml" ] || fail "no Cargo.toml in $source_dir" "run ./install.sh --local from a clone of the repository"
+        need cargo
+        echo "building jalon from $source_dir"
+        ( cd "$source_dir" && cargo build --release ) || fail "cargo build --release failed in $source_dir" "read the build error above, then run the script again"
+    fi
+    staged="$source_dir/target/release/jalon"
+    [ -x "$staged" ] || fail "no executable at $staged" "run cargo build --release in $source_dir"
+    echo "installing the local build $staged"
+else
+    target="$(detect_target)"
+    tag="$(latest_version)"
+    latest="${tag#v}"
+    current="$(installed_version | tr -d '[:space:]')"
+
+    if [ "$UPDATE_ONLY" -eq 1 ] && [ -n "$current" ] && ! is_newer "$latest" "$current"; then
+        echo "jalon $current is up to date (latest release $tag)"
+        exit 0
+    fi
+
+    if [ -n "${JALON_DOWNLOAD_BASE:-}" ]; then
+        base="$JALON_DOWNLOAD_BASE"
+    elif [ -n "$VERSION" ]; then
+        base="https://github.com/$JALON_REPO/releases/download/$tag"
+    else
+        base="https://github.com/$JALON_REPO/releases/latest/download"
+    fi
+
+    asset="jalon-$target"
+    tmpdir="$(mktemp -d 2>/dev/null || mktemp -d -t jalon)"
+    trap 'rm -rf "$tmpdir"' EXIT INT TERM
+
+    echo "downloading $asset $tag for $target"
+    get "$base/$asset" "$tmpdir/$asset"
+    get "$base/$asset.sha256" "$tmpdir/$asset.sha256"
+    expected="$(awk '{print $1}' "$tmpdir/$asset.sha256" | head -n 1)"
+    actual="$(sha256_of "$tmpdir/$asset")"
+    case "$expected" in
+        [0-9a-f]*) ;;
+        *) fail "the checksum file is empty or malformed" "download $asset by hand and verify it against $asset.sha256" ;;
+    esac
+    if [ "$expected" != "$actual" ]; then
+        fail "the checksum of $asset does not match" "the download is corrupt or has been tampered with; run the installer again"
+    fi
+    staged="$tmpdir/$asset"
 fi
 
 mkdir -p "$INSTALL_DIR"
 [ -w "$INSTALL_DIR" ] || fail "$INSTALL_DIR is not writable" "pass --install-dir with a directory you own"
 tmp_bin="$INSTALL_DIR/.jalon.$$"
-cp "$tmpdir/$asset" "$tmp_bin"
+cp "$staged" "$tmp_bin"
 chmod 755 "$tmp_bin"
 mv "$tmp_bin" "$INSTALL_DIR/jalon"
 
-echo "installed jalon $latest to $INSTALL_DIR/jalon"
+echo "installed jalon to $INSTALL_DIR/jalon"
 "$INSTALL_DIR/jalon" --version
 
 if [ "$COMPLETION" -eq 1 ]; then

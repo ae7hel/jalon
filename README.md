@@ -43,12 +43,30 @@ The only requirement is Rust 1.99 or newer (the minimum of `relate` 1.6), a C li
 sudo pacman -S --needed base-devel curl
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 git clone https://github.com/ae7hel/jalon && cd jalon
+./install.sh --local          # cargo build --release, install it, add the completion
+jalon --version
+```
+
+`./install.sh --local` builds this clone, installs `target/release/jalon` into `~/.local/bin` and adds the completion of your shell, so `jalon` answers in every new shell of the machine. `--local --no-build` installs the build already in `target/release/` without recompiling, which is the fast loop while you work on the code.
+
+The manual steps do the same on any Linux or macOS machine with a stable toolchain:
+
+```bash
 cargo build --release
 install -Dm755 target/release/jalon "$HOME/.local/bin/jalon"
 jalon completions bash > "$HOME/.local/share/bash-completion/completions/jalon"
 ```
 
-The same three commands (`cargo build --release`, copy the binary, install the completion) work on any Linux or macOS machine with a stable toolchain. Nothing is compiled for another platform: build on the machine that runs Jalon.
+Nothing is compiled for another platform: build on the machine that runs Jalon.
+
+### Uninstall
+
+```bash
+./install.sh --uninstall                                                          # from the clone
+curl -fsSL https://raw.githubusercontent.com/ae7hel/jalon/main/install.sh | sh -s -- --uninstall   # from the release
+```
+
+It removes `~/.local/bin/jalon` and the `jalon` completion block from `~/.bashrc` or `~/.zshrc`, or the completion file of `fish`, and nothing else. No store is touched: `.jalon/graph.rl` stays in each project and `demo/graph.rl` stays in this repository. Pass `--install-dir DIR` when Jalon was installed elsewhere, and delete a project's `.jalon/` by hand when its state is not wanted any more.
 
 ### First result
 

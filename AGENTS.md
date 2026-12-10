@@ -107,7 +107,7 @@ jalon/
 ├── DEPENDENCIES.md            Register of dependencies and proposals (section 8)
 ├── README.md                  Public documentation, owned by the agents (section 9)
 ├── LICENSE                    MIT
-├── install.sh                 Release installer: asset download, sha256 check, completion injection
+├── install.sh                 Installer: release asset with sha256, `--local` build, `--uninstall`, completion injection
 ├── Cargo.toml                 Crate `jalon` (library and binary); the dependencies of DEPENDENCIES.md
 ├── Cargo.lock                 Committed; pins the `relate` version
 ├── rust-toolchain.toml        Stable channel, minimum Rust 1.99 (the minimum of `relate` 1.6)
@@ -487,6 +487,8 @@ cargo test --lib                             # unit tests
 cargo test --test concurrency                # one integration test file
 cargo test --test readme --test dependencies # repository checks
 cargo test --test cli --test json --test security --test install # commands, JSON, hardening, installer
+./install.sh --local                        # build this clone, install it and its completion
+./install.sh --uninstall                     # remove the executable and the completion
 sh -n install.sh                             # installer syntax
 cargo fmt --all                              # format
 cargo clippy --all-targets -- -D warnings    # lint

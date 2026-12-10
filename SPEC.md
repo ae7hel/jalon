@@ -642,7 +642,9 @@ These commands need no store and change no graph.
 | `jalon completions SHELL` | `--json` | Prints the completion script of `bash`, `zsh` or `fish` on standard output. Any other shell is refused with `invalid_value`. The script lists every command and every option of this specification. |
 | `jalon update` | `--check`, `--json` | Downloads the official `install.sh` with `curl` and runs it with `--update`, so the script verifies the checksum and installs the newer release. `--check` only reads the latest release tag and reports whether it is newer; it changes nothing. The executable links no HTTP client. |
 
-`install.sh` at the root of the repository installs a release without Rust: `sh install.sh [--version TAG] [--install-dir DIR] [--no-completion] [--update]`. It reads `uname` to choose the asset of the platform, downloads `jalon-<target>` and `jalon-<target>.sha256` from the release, refuses a checksum mismatch, installs the executable into `~/.local/bin` or `--install-dir`, and adds one completion block to the profile of `bash` or `zsh`, or the completion file of `fish`. Running it twice leaves one block. Environment variables: `JALON_REPO`, `JALON_INSTALL_DIR`, `JALON_DOWNLOAD_BASE`, `JALON_LATEST_URL`, `JALON_SHELL`, `JALON_RC_FILE`, `JALON_TARGET`.
+`install.sh` at the root of the repository installs a release without Rust: `sh install.sh [--version TAG] [--install-dir DIR] [--no-completion] [--update]`. It reads `uname` to choose the asset of the platform, downloads `jalon-<target>` and `jalon-<target>.sha256` from the release, refuses a checksum mismatch, installs the executable into `~/.local/bin` or `--install-dir`, and adds one completion block to the profile of `bash` or `zsh`, or the completion file of `fish`. Running it twice leaves one block.
+
+The same script serves the local loop and the end of an installation. `--local` builds the clone with `cargo build --release` and installs that build without network or checksum; `--local --no-build` installs `target/release/jalon` as it is, which is the fast loop while developing. `--uninstall` removes the executable of `--install-dir` and the completion block and files of `bash`, `zsh` and `fish`, and touches no store. Environment variables: `JALON_REPO`, `JALON_INSTALL_DIR`, `JALON_SOURCE_DIR`, `JALON_DOWNLOAD_BASE`, `JALON_LATEST_URL`, `JALON_SHELL`, `JALON_RC_FILE`, `JALON_TARGET`.
 
 ## 10. Agent contract
 
@@ -733,7 +735,7 @@ A build conforms to this specification when every criterion below holds on each 
 | Queries | Cypher, with every value passed as a bound parameter. No value is ever concatenated into query text |
 | Dependencies | `relate`, `clap` (command-line parsing and `--help`), `serde_json` (JSON output), `rand` (ids), `libc` (locking, sessions, process groups, signals) and `sysinfo` (process existence, start time, memory, CPU time and machine boot time). No other dependency |
 | Execution model | Synchronous code. No async runtime and no network library: `jalon update` runs the system `curl` on the official install script, and nothing else reaches the network |
-| Installation | `install.sh` downloads the release asset of the platform, verifies its sha256 checksum and installs it, with the shell completion |
+| Installation | `install.sh` downloads the release asset of the platform, verifies its sha256 checksum and installs it, with the shell completion; `--local` installs the build of a clone instead, and `--uninstall` removes both |
 | Crate and executable | Both named `jalon`. Each target is built with `cargo build --release` on a machine of that target, without cross-compilation |
 | Tests | Every criterion of section 11 is an automated integration test run by `cargo test` on each target |
 | License | MIT |
