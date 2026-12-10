@@ -146,6 +146,20 @@ help [COMMAND...] completions bash|zsh|fish update [--check]
 
 `jalon info` prints the store path, its size, the schema version, the project id, the linked Relate version and node counts; `jalon doctor` checks the store and prints one line per check. Text output is colored when the stream is a terminal; set `NO_COLOR` to keep it plain.
 
+## Reading state
+
+The brief summarizes; the full detail is one command away:
+
+```bash
+jalon show d-xxxx           # a decision or task: body, reason, state, relations, events
+jalon list --type decision   # all decisions (add --status decided|open|rejected, --limit N)
+jalon impact t-xxxx          # what depends on this task or decision
+jalon log --limit 20         # recent events, --target, --kind, --since to filter
+jalon file src/foo.rs        # everything that touches a file
+```
+
+`jalon brief --full` raises the caps; `jalon list --all` includes archived items.
+
 ## Development
 
 ```bash
