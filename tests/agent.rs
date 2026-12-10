@@ -10,11 +10,18 @@ fn m9_the_agent_block_is_written_once_and_replacing_is_stable() {
     std::fs::write(p.dir.join("AGENTS.md"), "# House rules\n").expect("write");
     p.ok(&["init", "--agent-file", "AGENTS.md"]);
     let first = std::fs::read_to_string(p.dir.join("AGENTS.md")).expect("read");
-    assert!(first.starts_with("# House rules\n"));
-    assert!(first.contains("<!-- jalon:begin -->"));
+    assert!(first.starts_with("<!-- jalon:begin -->"), "{first}");
     assert!(first.contains("<!-- jalon:end -->"));
-    assert!(first.contains("Before anything else, run `jalon start"));
+    assert!(first.contains("# House rules\n"));
+    assert!(first.contains("Core loop:"));
+    assert!(first.contains("`jalon start --model <model> --agent <agent>`"));
     assert!(first.contains("then `jalon take <id>`"), "{first}");
+    assert!(first.contains("`jalon set <id> --files <path>`"), "{first}");
+    // The rules come before what the file already said.
+    assert!(
+        first.find("<!-- jalon:begin -->") < first.find("# House rules"),
+        "{first}"
+    );
     p.ok(&["init", "--agent-file", "AGENTS.md"]);
     let second = std::fs::read_to_string(p.dir.join("AGENTS.md")).expect("read");
     assert_eq!(first, second);

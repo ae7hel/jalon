@@ -320,6 +320,8 @@ pub struct SetArgs {
     pub priority: Option<i64>,
     #[arg(long, value_name = "TEXT")]
     pub note: Option<String>,
+    #[arg(long = "files", value_name = "PATHS")]
+    pub files: Option<String>,
     #[arg(long, value_name = "ID")]
     pub session: Option<String>,
 }

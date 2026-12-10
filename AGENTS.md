@@ -1,3 +1,21 @@
+<!-- jalon:begin -->
+## Project state (jalon)
+
+This project keeps its working state in a local graph. `jalon help` lists every command.
+
+Core loop:
+1. Start: `jalon start --model <model> --agent <agent>`. Read the brief; do not ask the user what was going on.
+2. Begin: `jalon add task "<title>" --files <paths> --depends-on <ids> --based-on <ids>`, then `jalon take <id>`. Pass only the flags that apply; add a file found later with `jalon set <id> --files <path>`.
+3. Before editing a file: `jalon file <path>` shows the tasks and decisions that concern it.
+4. Finish: `jalon done <id> --note "<where it stands>" --next <id>`.
+5. Long command: `jalon run --task <id> -- <command>`. Never start a background process directly.
+6. Stop: `jalon end --kill`, or `jalon end --detach` to keep processes running.
+
+Decisions: `jalon add decision "<title>" --status decided --reason "..."`; a failed approach with `--status rejected --reason "..."`. Never contradict a DECIDED item: `jalon supersede <id> "<new title>" --reason "..."`. Do not retry a REJECTED approach.
+
+Habits: one-line titles, detail in `--body`. Before a long operation and before stopping: `jalon set <id> --note "..."`. Nothing is deleted; archive only when asked.
+<!-- jalon:end -->
+
 # AGENTS.md
 
 Instructions for every coding agent that works in this repository. Read this file, `SPEC.md` and `DEPENDENCIES.md` completely before changing anything.
@@ -509,20 +527,3 @@ cargo clippy --all-targets -- -D warnings    # lint
 - A new dependency, command, option, property or state seems necessary.
 - A hard rule of section 2 seems to conflict with the task.
 - A branch conflicts with `dev` outside the files of your task.
-
-<!-- jalon:begin -->
-## Project state (jalon)
-
-This project keeps its working state in a local graph. Use the `jalon` command.
-
-1. Before anything else, run `jalon start --model <your model> --agent <your agent name>` and read the brief. Do not ask the user what was going on: the brief says.
-2. Record only milestones: beginning a task (`jalon add task ...`, then `jalon take <id>`), finishing a task, a decision, a rejected approach, a launched process. Every write costs tokens.
-3. Prefer the combined forms: `jalon done <id> --note "..." --next <id>`, `jalon supersede`, and `jalon add` with `--depends-on` or `--files`.
-4. Start every long-running command with `jalon run --task <id> -- <command>`. Never start background processes directly.
-5. Never contradict a decision listed as DECIDED. To change it: `jalon supersede <id> "<new title>" --reason "..."`.
-6. Do not retry an approach listed as REJECTED. Record each new failed approach as a rejected decision with its reason.
-7. Nothing is ever deleted. Use `jalon archive` only when asked.
-8. Keep titles to one line; put detail in `--body`.
-9. Before a long operation and before you stop, record where you are: `jalon set <id> --note "..."`.
-10. When you finish, run `jalon end --kill`, or `jalon end --detach` for processes that must keep running.
-<!-- jalon:end -->

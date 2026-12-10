@@ -87,3 +87,35 @@ fn r4_touches_paths_are_normalized_and_bounded() {
     // `unlink` finds the edge through the same normalization.
     p.ok(&["unlink", &t, "TOUCHES", "README.md"]);
 }
+
+#[test]
+fn set_adds_files_and_the_add_hint_points_at_it() {
+    let p = Project::new("r4-files");
+    p.init();
+    p.start();
+    let added = p.ok(&["add", "task", "Files found later"]);
+    let id = common::id_from("added", &added);
+    assert!(
+        added.contains("hint: no files linked; jalon set "),
+        "{added}"
+    );
+    assert!(added.contains(&id), "{added}");
+    p.ok(&["set", &id, "--files", "src/../src/a.rs,src/b.rs"]);
+    assert!(p.ok(&["file", "src/a.rs"]).contains("Files found later"));
+    assert!(p.ok(&["file", "src/b.rs"]).contains("Files found later"));
+    // Linking the same path twice changes nothing.
+    p.ok(&["set", &id, "--files", "src/a.rs"]);
+    assert_eq!(
+        p.ok(&["file", "src/a.rs"])
+            .matches("Files found later")
+            .count(),
+        1
+    );
+    // JSON output carries no hint.
+    let json = p.ok(&["add", "task", "Quiet", "--json"]);
+    assert!(!json.contains("hint"), "{json}");
+    // A decision has no files.
+    let d = p.ok(&["add", "decision", "No files here"]);
+    let d = common::id_from("added", &d);
+    p.fail(&["set", &d, "--files", "src/a.rs"]);
+}

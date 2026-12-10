@@ -258,6 +258,14 @@ pub fn ok_line(verb: &str, ids: &str) {
     println!("{}", confirmation(&format!("ok: {verb} {ids}")));
 }
 
+/// A `hint:` line of text output (SPEC 9.6). It is never part of JSON.
+pub fn hint(text: &str) {
+    if json_mode() {
+        return;
+    }
+    println!("hint: {text}");
+}
+
 pub fn out(line: &str) {
     if json_mode() {
         PENDING.with(|pending| pending.borrow_mut().push(Pending::Text(line.to_string())));

@@ -581,8 +581,8 @@ Every command in this group needs a session. Transitions follow section 5.3.
 
 | Command | Options | Behavior |
 | --- | --- | --- |
-| `jalon add task TITLE` | `--body TEXT`, `--priority 1\|2\|3`, `--depends-on IDS`, `--parent ID`, `--based-on IDS`, `--files PATHS` | Creates a task with status `todo` and prints its id. `--depends-on` and `--parent` name tasks; `--based-on` names decisions. Relationships, File nodes, the `CREATED` link and the events are created with it. |
-| `jalon set ID` | `--title TEXT`, `--body TEXT`, `--priority 1\|2\|3`, `--note TEXT` | At least one option. On a task, changes the given properties; `--note ""` clears the progress note. On a decision, accepts only `--title` and `--body`, and only while it is `open` (otherwise `immutable`). Any other type is refused with `wrong_type`. |
+| `jalon add task TITLE` | `--body TEXT`, `--priority 1\|2\|3`, `--depends-on IDS`, `--parent ID`, `--based-on IDS`, `--files PATHS` | Creates a task with status `todo` and prints its id. `--depends-on` and `--parent` name tasks; `--based-on` names decisions. Relationships, File nodes, the `CREATED` link and the events are created with it. When the task has neither `--files` nor `--depends-on`, one `hint:` line suggests `jalon set <id> --files <path>`; the hint appears in text output only. |
+| `jalon set ID` | `--title TEXT`, `--body TEXT`, `--priority 1\|2\|3`, `--note TEXT`, `--files PATHS` | At least one option. On a task, changes the given properties; `--note ""` clears the progress note; `--files` adds `TOUCHES` links and their `linked` events, normalizing each path (section 4.4) and skipping a path already linked. On a decision, accepts only `--title` and `--body`, and only while it is `open` (otherwise `immutable`); `--files` and the other task options are refused with `wrong_type`. Any other type is refused with `wrong_type`. |
 | `jalon take ID` | | `todo` → `in_progress`; sets `claimed_by` to the current session. Refused with `blocked` when the task is blocked. |
 | `jalon release ID` | `--note TEXT` | `in_progress` → `todo`; clears `claimed_by`; `--note` sets the progress note. |
 | `jalon done ID` | `--note TEXT`, `--next ID` | `todo` or `in_progress` → `done`; `--note` sets the progress note. With `--next`, the named task is taken in the same transaction, under the rules of `take`; if it cannot be taken, nothing changes. Refused with `blocked` or `open_child`. |
@@ -680,7 +680,7 @@ An agent uses Jalon correctly when it follows ten rules. `jalon init --agent-fil
 | --- | --- | --- |
 | 1 | Run `jalon start` before any other action and read the brief | The brief replaces transcript replay |
 | 2 | Write only at milestones: beginning a task (`add`, then `take`), finishing a task, making a decision, rejecting an approach, launching a process | Every write costs tokens; milestones keep the trace useful; `take` is what puts the task in `DOING` |
-| 3 | Prefer combined forms: `done --next`, `supersede`, `add` with relationships and `--files` | Fewer calls, fewer forgotten links |
+| 3 | Prefer combined forms: `done --next`, `supersede`, `add` with relationships and `--files`, `set --files` when the files are known later | Fewer calls, fewer forgotten links |
 | 4 | Start every long-running command with `jalon run` | The wrapper is what makes processes trackable |
 | 5 | Never contradict a decision listed as `DECIDED`; replace it with `supersede` and a reason | Keeps the decisions in force consistent |
 | 6 | Do not retry an approach listed as `REJECTED`; record each new failed approach as a rejected decision with its reason | Prevents retrying failed paths |
@@ -691,24 +691,25 @@ An agent uses Jalon correctly when it follows ten rules. `jalon init --agent-fil
 
 ### 10.2 Installed text
 
-`jalon init --agent-file PATH` writes exactly this block into PATH. The markers let a later `init` replace the block without touching the rest of the file. Its ten numbered steps are the ten rules of section 10.1, in the same order.
+`jalon init --agent-file PATH` writes exactly this block at the top of PATH, above what the file already holds, and creates PATH when it is missing. The markers let a later `init` replace the block in place without touching the rest of the file. Its six steps of the core loop, its decisions paragraph and its habits paragraph carry the ten rules of section 10.1.
 
 ```markdown
 <!-- jalon:begin -->
 ## Project state (jalon)
 
-This project keeps its working state in a local graph. Use the `jalon` command.
+This project keeps its working state in a local graph. `jalon help` lists every command.
 
-1. Before anything else, run `jalon start --model <your model> --agent <your agent name>` and read the brief. Do not ask the user what was going on: the brief says.
-2. Record only milestones: beginning a task (`jalon add task ...`, then `jalon take <id>`), finishing a task, a decision, a rejected approach, a launched process. Every write costs tokens.
-3. Prefer the combined forms: `jalon done <id> --note "..." --next <id>`, `jalon supersede`, and `jalon add` with `--depends-on` or `--files`.
-4. Start every long-running command with `jalon run --task <id> -- <command>`. Never start background processes directly.
-5. Never contradict a decision listed as DECIDED. To change it: `jalon supersede <id> "<new title>" --reason "..."`.
-6. Do not retry an approach listed as REJECTED. Record each new failed approach as a rejected decision with its reason.
-7. Nothing is ever deleted. Use `jalon archive` only when asked.
-8. Keep titles to one line; put detail in `--body`.
-9. Before a long operation and before you stop, record where you are: `jalon set <id> --note "..."`.
-10. When you finish, run `jalon end --kill`, or `jalon end --detach` for processes that must keep running.
+Core loop:
+1. Start: `jalon start --model <model> --agent <agent>`. Read the brief; do not ask the user what was going on.
+2. Begin: `jalon add task "<title>" --files <paths> --depends-on <ids> --based-on <ids>`, then `jalon take <id>`. Pass only the flags that apply; add a file found later with `jalon set <id> --files <path>`.
+3. Before editing a file: `jalon file <path>` shows the tasks and decisions that concern it.
+4. Finish: `jalon done <id> --note "<where it stands>" --next <id>`.
+5. Long command: `jalon run --task <id> -- <command>`. Never start a background process directly.
+6. Stop: `jalon end --kill`, or `jalon end --detach` to keep processes running.
+
+Decisions: `jalon add decision "<title>" --status decided --reason "..."`; a failed approach with `--status rejected --reason "..."`. Never contradict a DECIDED item: `jalon supersede <id> "<new title>" --reason "..."`. Do not retry a REJECTED approach.
+
+Habits: one-line titles, detail in `--body`. Before a long operation and before stopping: `jalon set <id> --note "..."`. Nothing is deleted; archive only when asked.
 <!-- jalon:end -->
 ```
 

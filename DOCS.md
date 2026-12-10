@@ -147,7 +147,7 @@ Times are integers: milliseconds since epoch, UTC.
 | --- | --- | --- |
 | `add task TITLE` | `--body`, `--priority 1\|2\|3`, `--depends-on ID`, `--files PATH...` | Create a task. |
 | `add decision TITLE` | `--body` | Create a decision. |
-| `set ID` | `--title`, `--body`, `--priority`, `--note` | Edit a node. |
+| `set ID` | `--title`, `--body`, `--priority`, `--note`, `--files PATH...` | Edit a node, or add its files. |
 | `take ID` | | Claim a task (becomes in_progress). |
 | `release ID` | | Release a claimed task. |
 | `done ID` | `--note`, `--next ID` | Mark a task done. |
@@ -198,10 +198,11 @@ rest on a cancelled dependency are marked `[doubtful: rests on ...]`.
 
 ## 8. Agent contract (SPEC 10)
 
-`jalon init --agent-file PATH` writes a fixed block (SPEC 10.2) between
-`<!-- jalon:begin -->` and `<!-- jalon:end -->` markers. A second run
-replaces the block without touching the rest of the file. The ten rules
-are listed in SPEC 10.1 and installed verbatim.
+`jalon init --agent-file PATH` writes a fixed block (SPEC 10.2) at the
+top of PATH, between `<!-- jalon:begin -->` and `<!-- jalon:end -->`
+markers. A second run replaces the block in place without touching the
+rest of the file. It carries the ten rules of SPEC 10.1 as a six-step
+core loop, a decisions paragraph and a habits paragraph.
 
 ## 9. Sharing and migration (SPEC 3.8, 3.9)
 
