@@ -70,7 +70,7 @@ These rules have no exception. A change that breaks one is rejected.
 
 - **H30.** Never commit directly to `main` or `dev`. All work happens on a branch created from `dev` (section 6).
 - **H31.** Every change enters `dev` through a pull request whose checks pass. Agents open pull requests; a human merges them. Only the owner merges `dev` into `main`.
-- **H32.** One logical change per commit. The message is in the imperative and cites the SPEC sections it implements, for example `Implement take and release (SPEC 5.3, 9.6)`. Never commit secrets, build output or large binaries (the only binary store is `demo/graph.rl`).
+- **H32.** One logical change per commit. The message is in the imperative and cites the SPEC sections it implements, for example `Implement take and release (SPEC 5.3, 9.6)`. Never commit secrets, build output or large binaries (the only binary store is `.jalon/graph.rl`).
 - **H33.** Rebase your branch on `origin/dev` before you open a pull request. Never rebase, reset or force-push `dev` or `main`. Force-pushing your own feature branch is allowed only with `--force-with-lease`.
 
 ### Working style
@@ -166,13 +166,9 @@ jalon/
 │   ├── install.rs             install.sh and `jalon update` on local assets
 │   ├── readme.rs              README follows the template (section 9)
 │   └── dependencies.rs        Cargo.toml matches DEPENDENCIES.md (section 8)
-└── demo/
-    ├── seed.sh                Builds the demo store with `jalon` commands only
-    ├── graph.rl               The committed demo store
-    └── README.md              Walk-through of the demo
 ```
 
-This repository's own `.jalon/` is ignored by Git. The only store that is committed is `demo/graph.rl`.
+This repository's own `.jalon/` is committed: `.jalon/graph.rl` is the demo store, and the lock, the backup and the logs are ignored.
 
 ## 5. Quick reference
 
@@ -357,8 +353,8 @@ The hackathon wording to satisfy: "Your README must answer one question directly
 | `# Jalon` and the pitch | The heading is `# Jalon`. The pitch is one line, for example: "Jalon keeps the state of your agents' work in one graph file, so a new session resumes in seconds after a cut." |
 | `## Use case` | The three problems (power and connection cuts, model switching, orphan processes) in a few lines. Then the relationships that matter and what each one gives: `DEPENDS_ON` gives blocked and ready tasks and the unblock count; `BASED_ON` and `SUPERSEDES` give the decisions in force and the doubtful items; `SERVES` and `CREATED` give the owner of each process and so the orphans; `TOUCHES` links work to files; `SUBTASK_OF` gives the breakdown of a task |
 | `## How it uses Relate` | `- Mode: single file`. `- Why this mode:` one file `.jalon/graph.rl` is portable (committed, copied or shared with `jalon export`), survives a cut (fsync'd write-ahead log), can be inspected by anyone, and needs no server; a directory spreads the state over many files; memory loses it at exit. `- What the graph models:` the node types and relationships of SPEC 4, and the questions the graph answers. A sentence states that Relate is embedded in the `jalon` executable as a library and that the `relate` program is not needed |
-| `## Setup and run` | Prerequisites (Linux or macOS; the development machines are Arch Linux, so that is the only platform the README claims as tested). The `curl` install from the release assets, the completion, `jalon update`, and the build from source for another machine (`rustup`, `cargo build --release`). The commands to a first result: `jalon init`, `jalon start`, `jalon add task`, `jalon take`, `jalon done`, `jalon brief`. The command that shows the demo: `jalon --store demo/graph.rl brief` |
-| `## Where the data lives` | `demo/graph.rl`, the committed demo store, and `.jalon/graph.rl` in any project after `jalon init`. How to inspect it |
+| `## Setup and run` | Prerequisites (Linux or macOS; the development machines are Arch Linux, so that is the only platform the README claims as tested). The `curl` install from the release assets, the completion, `jalon update`, and the build from source for another machine (`rustup`, `cargo build --release`). The commands to a first result: `jalon init`, `jalon start`, `jalon add task`, `jalon take`, `jalon done`, `jalon brief`. The command that shows the demo: `jalon brief`, which uses this repository's own `.jalon/graph.rl` |
+| `## Where the data lives` | `.jalon/graph.rl` in any project after `jalon init`, and this repository's own `.jalon/graph.rl`, the committed demo. How to inspect it |
 
 ### 9.4 Extra sections
 
@@ -463,7 +459,7 @@ Do the milestones in order. A milestone is finished only when its "Done when" li
 
 ### M11. Delivery
 
-- Final review of `README.md` against the template, `demo/seed.sh`, the committed `demo/graph.rl` and `demo/README.md`.
+- Final review of `README.md` against the template and of this repository's own `.jalon/graph.rl`, the committed demo.
 - Done when a fresh clone, following only the README, reaches the demo brief in under five minutes.
 
 ## 11. Definition of done for any change
@@ -513,3 +509,20 @@ cargo clippy --all-targets -- -D warnings    # lint
 - A new dependency, command, option, property or state seems necessary.
 - A hard rule of section 2 seems to conflict with the task.
 - A branch conflicts with `dev` outside the files of your task.
+
+<!-- jalon:begin -->
+## Project state (jalon)
+
+This project keeps its working state in a local graph. Use the `jalon` command.
+
+1. Before anything else, run `jalon start --model <your model> --agent <your agent name>` and read the brief. Do not ask the user what was going on: the brief says.
+2. Record only milestones: beginning a task (`jalon add task ...`, then `jalon take <id>`), finishing a task, a decision, a rejected approach, a launched process. Every write costs tokens.
+3. Prefer the combined forms: `jalon done <id> --note "..." --next <id>`, `jalon supersede`, and `jalon add` with `--depends-on` or `--files`.
+4. Start every long-running command with `jalon run --task <id> -- <command>`. Never start background processes directly.
+5. Never contradict a decision listed as DECIDED. To change it: `jalon supersede <id> "<new title>" --reason "..."`.
+6. Do not retry an approach listed as REJECTED. Record each new failed approach as a rejected decision with its reason.
+7. Nothing is ever deleted. Use `jalon archive` only when asked.
+8. Keep titles to one line; put detail in `--body`.
+9. Before a long operation and before you stop, record where you are: `jalon set <id> --note "..."`.
+10. When you finish, run `jalon end --kill`, or `jalon end --detach` for processes that must keep running.
+<!-- jalon:end -->

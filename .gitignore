@@ -1,4 +1,5 @@
 /target
-.jalon/
+.jalon/*
+!.jalon/graph.rl
 *.rl.lock
 .freebuff

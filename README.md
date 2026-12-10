@@ -66,7 +66,7 @@ Nothing is compiled for another platform: build on the machine that runs Jalon.
 curl -fsSL https://raw.githubusercontent.com/ae7hel/jalon/main/install.sh | sh -s -- --uninstall   # from the release
 ```
 
-It removes `~/.local/bin/jalon` and the `jalon` completion block from `~/.bashrc` or `~/.zshrc`, or the completion file of `fish`, and nothing else. No store is touched: `.jalon/graph.rl` stays in each project and `demo/graph.rl` stays in this repository. Pass `--install-dir DIR` when Jalon was installed elsewhere, and delete a project's `.jalon/` by hand when its state is not wanted any more.
+It removes `~/.local/bin/jalon` and the `jalon` completion block from `~/.bashrc` or `~/.zshrc`, or the completion file of `fish`, and nothing else. No store is touched: `.jalon/graph.rl` stays in each project, and this repository's own `.jalon/graph.rl` stays too. Pass `--install-dir DIR` when Jalon was installed elsewhere, and delete a project's `.jalon/` by hand when its state is not wanted any more.
 
 ### First result
 
@@ -95,18 +95,18 @@ jalon update                # install it, through install.sh
 
 Every command accepts `--json`, before or after the command name.
 
-The committed demo graph, built with the commands above by `demo/seed.sh`:
+This repository keeps its own state in `.jalon/graph.rl`, committed, so a clone shows a real graph without a separate fixture:
 
 ```bash
-jalon --store demo/graph.rl brief
-jalon --store demo/graph.rl list --all
+jalon brief
+jalon list --all
 ```
 
 ## Where the data lives
 
 The persistent store of a project is `.jalon/graph.rl`, created by `jalon init`. It is a standard Relate single-file store: the write-ahead log, the snapshot and the catalog in one file. Its siblings are `.jalon/graph.rl.bak` (written by `jalon end`), `.jalon/graph.rl.corrupt` (kept by `jalon restore`), `.jalon/lock` and `.jalon/logs/`.
 
-The store committed in this repository is `demo/graph.rl`, used by the demo commands above. With `--store` or `JALON_STORE`, Jalon writes the lock, the backup and the logs next to that store instead.
+The store committed in this repository is `.jalon/graph.rl`: Jalon manages this repository with itself, so the demo is the project's real state, not a fixture. With `--store` or `JALON_STORE`, Jalon writes the lock, the backup and the logs next to that store instead.
 
 ## Commands
 
@@ -121,7 +121,7 @@ show list impact log file
 help [COMMAND...] completions bash|zsh|fish update [--check]
 ```
 
-`jalon info` prints the store path, its size, the schema version, the project id, the linked Relate version and node counts; `jalon doctor` checks the store and prints one line per check.
+`jalon info` prints the store path, its size, the schema version, the project id, the linked Relate version and node counts; `jalon doctor` checks the store and prints one line per check. Text output is colored when the stream is a terminal; set `NO_COLOR` to keep it plain.
 
 ## Development
 
