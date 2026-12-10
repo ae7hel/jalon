@@ -1,21 +1,3 @@
-<!-- jalon:begin -->
-## Project state (jalon)
-
-This project keeps its working state in a local graph. `jalon help` lists every command.
-
-Core loop:
-1. Start: `jalon start --model <model> --agent <agent>`. Read the brief; do not ask the user what was going on.
-2. Begin: `jalon add task "<title>" --files <paths> --depends-on <ids> --based-on <ids>`, then `jalon take <id>`. Pass only the flags that apply; add a file found later with `jalon set <id> --files <path>`.
-3. Before editing a file: `jalon file <path>` shows the tasks and decisions that concern it.
-4. Finish: `jalon done <id> --note "<where it stands>" --next <id>`.
-5. Long command: `jalon run --task <id> -- <command>`. Never start a background process directly.
-6. Stop: `jalon end --kill`, or `jalon end --detach` to keep processes running.
-
-Decisions: `jalon add decision "<title>" --status decided --reason "..."`; a failed approach with `--status rejected --reason "..."`. Never contradict a DECIDED item: `jalon supersede <id> "<new title>" --reason "..."`. Do not retry a REJECTED approach.
-
-Habits: one-line titles, detail in `--body`. Before a long operation and before stopping: `jalon set <id> --note "..."`. Nothing is deleted; archive only when asked.
-<!-- jalon:end -->
-
 # AGENTS.md
 
 Instructions for every coding agent that works in this repository. Read this file, `SPEC.md` and `DEPENDENCIES.md` completely before changing anything.
@@ -88,7 +70,7 @@ These rules have no exception. A change that breaks one is rejected.
 
 - **H30.** Never commit directly to `main` or `dev`. All work happens on a branch created from `dev` (section 6).
 - **H31.** Every change enters `dev` through a pull request whose checks pass. Agents open pull requests; a human merges them. Only the owner merges `dev` into `main`.
-- **H32.** One logical change per commit. The message is in the imperative and cites the SPEC sections it implements, for example `Implement take and release (SPEC 5.3, 9.6)`. Never commit secrets, build output or large binaries (the only binary store is `.jalon/graph.rl`).
+- **H32.** One logical change per commit. The message is in the imperative and cites the SPEC sections it implements, for example `Implement take and release (SPEC 5.3, 9.6)`. Never commit secrets, build output or large binaries (the only binary store is `demo/graph.rl`).
 - **H33.** Rebase your branch on `origin/dev` before you open a pull request. Never rebase, reset or force-push `dev` or `main`. Force-pushing your own feature branch is allowed only with `--force-with-lease`.
 
 ### Working style
@@ -184,9 +166,13 @@ jalon/
 │   ├── install.rs             install.sh and `jalon update` on local assets
 │   ├── readme.rs              README follows the template (section 9)
 │   └── dependencies.rs        Cargo.toml matches DEPENDENCIES.md (section 8)
+└── demo/
+    ├── seed.sh                Builds the demo store with `jalon` commands only
+    ├── graph.rl               The committed demo store
+    └── README.md              Walk-through of the demo
 ```
 
-This repository's own `.jalon/` is committed: `.jalon/graph.rl` is the demo store, and the lock, the backup and the logs are ignored.
+This repository's own `.jalon/` is ignored by Git. The only store that is committed is `demo/graph.rl`.
 
 ## 5. Quick reference
 
@@ -371,8 +357,8 @@ The hackathon wording to satisfy: "Your README must answer one question directly
 | `# Jalon` and the pitch | The heading is `# Jalon`. The pitch is one line, for example: "Jalon keeps the state of your agents' work in one graph file, so a new session resumes in seconds after a cut." |
 | `## Use case` | The three problems (power and connection cuts, model switching, orphan processes) in a few lines. Then the relationships that matter and what each one gives: `DEPENDS_ON` gives blocked and ready tasks and the unblock count; `BASED_ON` and `SUPERSEDES` give the decisions in force and the doubtful items; `SERVES` and `CREATED` give the owner of each process and so the orphans; `TOUCHES` links work to files; `SUBTASK_OF` gives the breakdown of a task |
 | `## How it uses Relate` | `- Mode: single file`. `- Why this mode:` one file `.jalon/graph.rl` is portable (committed, copied or shared with `jalon export`), survives a cut (fsync'd write-ahead log), can be inspected by anyone, and needs no server; a directory spreads the state over many files; memory loses it at exit. `- What the graph models:` the node types and relationships of SPEC 4, and the questions the graph answers. A sentence states that Relate is embedded in the `jalon` executable as a library and that the `relate` program is not needed |
-| `## Setup and run` | Prerequisites (Linux or macOS; the development machines are Arch Linux, so that is the only platform the README claims as tested). The `curl` install from the release assets, the completion, `jalon update`, and the build from source for another machine (`rustup`, `cargo build --release`). The commands to a first result: `jalon init`, `jalon start`, `jalon add task`, `jalon take`, `jalon done`, `jalon brief`. The command that shows the demo: `jalon brief`, which uses this repository's own `.jalon/graph.rl` |
-| `## Where the data lives` | `.jalon/graph.rl` in any project after `jalon init`, and this repository's own `.jalon/graph.rl`, the committed demo. How to inspect it |
+| `## Setup and run` | Prerequisites (Linux or macOS; the development machines are Arch Linux, so that is the only platform the README claims as tested). The `curl` install from the release assets, the completion, `jalon update`, and the build from source for another machine (`rustup`, `cargo build --release`). The commands to a first result: `jalon init`, `jalon start`, `jalon add task`, `jalon take`, `jalon done`, `jalon brief`. The command that shows the demo: `jalon --store demo/graph.rl brief` |
+| `## Where the data lives` | `demo/graph.rl`, the committed demo store, and `.jalon/graph.rl` in any project after `jalon init`. How to inspect it |
 
 ### 9.4 Extra sections
 
@@ -477,7 +463,7 @@ Do the milestones in order. A milestone is finished only when its "Done when" li
 
 ### M11. Delivery
 
-- Final review of `README.md` against the template and of this repository's own `.jalon/graph.rl`, the committed demo.
+- Final review of `README.md` against the template, `demo/seed.sh`, the committed `demo/graph.rl` and `demo/README.md`.
 - Done when a fresh clone, following only the README, reaches the demo brief in under five minutes.
 
 ## 11. Definition of done for any change

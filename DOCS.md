@@ -87,7 +87,7 @@ Completions are installed into bash/zsh/fish profiles by `install.sh`.
 | `.jalon/graph.rl` | The single-file store (Relate). |
 | `.jalon/lock` | Advisory lock, taken by every command. |
 | `.jalon/logs/` | Process output captured by `jalon run`. |
-| `.jalon/graph.rl.bak` | Backup created by `doctor`/`export`. |
+| `.jalon/graph.rl.bak` | Backup written by `jalon end`. |
 
 Environment variables:
 

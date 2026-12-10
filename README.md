@@ -66,7 +66,7 @@ Nothing is compiled for another platform: build on the machine that runs Jalon.
 curl -fsSL https://raw.githubusercontent.com/ae7hel/jalon/main/install.sh | sh -s -- --uninstall   # from the release
 ```
 
-It removes `~/.local/bin/jalon` and the `jalon` completion block from `~/.bashrc` or `~/.zshrc`, or the completion file of `fish`, and nothing else. No store is touched: `.jalon/graph.rl` stays in each project, and this repository's own `.jalon/graph.rl` stays too. Pass `--install-dir DIR` when Jalon was installed elsewhere, and delete a project's `.jalon/` by hand when its state is not wanted any more.
+It removes `~/.local/bin/jalon` and the `jalon` completion block from `~/.bashrc` or `~/.zshrc`, or the completion file of `fish`, and nothing else. No store is touched: `.jalon/graph.rl` stays in each project and `demo/graph.rl` stays in this repository. Pass `--install-dir DIR` when Jalon was installed elsewhere, and delete a project's `.jalon/` by hand when its state is not wanted any more.
 
 ### First result
 
@@ -74,7 +74,7 @@ It removes `~/.local/bin/jalon` and the `jalon` completion block from `~/.bashrc
 mkdir my-project && cd my-project
 jalon init --agent-file AGENTS.md      # creates .jalon/graph.rl and installs the agent rules
 jalon start --model sonnet --agent claude-code
-jalon add task "Write the refresh tests" --priority 1
+jalon add task "Write the refresh tests" --priority 1 --files src/refresh.rs
 jalon take t-xxxx                       # the id printed by `add task`
 jalon done t-xxxx --note "green"
 jalon brief
@@ -84,13 +84,27 @@ Commands that write need an active session; `jalon start` creates one. `jalon en
 
 ### Agent file
 
-`jalon init --agent-file AGENTS.md` writes the rules an agent follows between the markers `<!-- jalon:begin -->` and `<!-- jalon:end -->`, at the top of the file, creating it when it is missing and replacing a previous block in place. Agents that read `AGENTS.md` (or `CLAUDE.md`, `.cursorrules`) apply it on their own; `jalon doctor` reports `agent rules` as `fail` when the markers are absent. If you prefer to paste the block by hand, it is:
+`jalon init --agent-file AGENTS.md` writes the rules an agent follows between the markers `<!-- jalon:begin -->
+## Project state (jalon)
+
+This project keeps its working state in a local graph. `jalon help` lists every command.
+
+Core loop:
+1. Start: `jalon start --model <model> --agent <agent>`. Read the brief; do not ask the user what was going on.
+2. Begin: `jalon add task "<title>" --files <paths> --depends-on <ids> --based-on <ids>`, then `jalon take <id>`. One task is one outcome and a few files; split the rest into tasks and link them with `--depends-on`. Pass only the flags that apply; add a file found later with `jalon set <id> --files <path>`.
+3. Before editing a file: `jalon file <path>` shows the tasks and decisions that concern it.
+4. Finish: `jalon done <id> --note "<where it stands>" --next <id>`, then commit. Keep the commit with the task: `jalon set <id> --note "commit <sha>"`.
+5. Long command: `jalon run --task <id> -- <command>`. Never start a background process directly.
+6. Stop: always `jalon end --kill`, or `jalon end --detach` to keep processes running.
+
+Decisions: `jalon add decision "<title>" --status decided --reason "..."`; a failed approach with `--status rejected --reason "..."`. Never contradict a DECIDED item: `jalon supersede <id> "<new title>" --reason "..."`. Do not retry a REJECTED approach.
+
+Habits: one-line titles, detail in `--body`. Before a long operation and before stopping: `jalon set <id> --note "..."`. Nothing is deleted; archive only when asked.
+<!-- jalon:end -->`, at the top of the file, creating it when it is missing and replacing a previous block in place. Agents that read `AGENTS.md` (or `CLAUDE.md`, `.cursorrules`) apply it on their own; `jalon doctor` reports `agent rules` as `fail` when the markers are absent. If you prefer to paste the block by hand, it is:
 
 ```markdown
 <!-- jalon:begin -->
 ## Project state (jalon)
-
-This project keeps its working state in a local graph. Use the `jalon` command.
 
 This project keeps its working state in a local graph. `jalon help` lists every command.
 
@@ -121,18 +135,22 @@ jalon update                # install it, through install.sh
 
 Every command accepts `--json`, before or after the command name.
 
-This repository keeps its own state in `.jalon/graph.rl`, committed, so a clone shows a real graph without a separate fixture:
+The committed demo graph, built with `jalon` commands by `demo/seed.sh`:
 
 ```bash
-jalon brief
-jalon list --all
+jalon --store demo/graph.rl brief
+jalon --store demo/graph.rl list --all
 ```
 
 ## Where the data lives
 
 The persistent store of a project is `.jalon/graph.rl`, created by `jalon init`. It is a standard Relate single-file store: the write-ahead log, the snapshot and the catalog in one file. Its siblings are `.jalon/graph.rl.bak` (written by `jalon end`), `.jalon/graph.rl.corrupt` (kept by `jalon restore`), `.jalon/lock` and `.jalon/logs/`.
 
-The store committed in this repository is `.jalon/graph.rl`: Jalon manages this repository with itself, so the demo is the project's real state, not a fixture. With `--store` or `JALON_STORE`, Jalon writes the lock, the backup and the logs next to that store instead.
+The store committed in this repository is `demo/graph.rl`, used by the demo commands above. It is a single file a judge can inspect: copy it, open it with `jalon --store demo/graph.rl show <id>`, or export it again. With `--store` or `JALON_STORE`, Jalon writes the lock, the backup and the logs next to that store instead.
+
+## Why the name Jalon
+
+`jalon` is the French word for a marker stake: the pole planted in the ground to mark a boundary, a level or a step. By extension it is a milestone. The tool plants those markers in a project — tasks, decisions, processes, events — so that the next session, or another model, knows where the work stands. The name is not an acronym.
 
 ## Commands
 
@@ -178,6 +196,14 @@ jalon file src/foo.rs        # everything that touches a file
 ```
 
 `jalon brief --full` raises the caps; `jalon list --all` includes archived items.
+
+## Processes
+
+`jalon run --task <id> -- <command>` runs a command, records it as a `Process` served by the session, and writes its output to `.jalon/logs/`. `--detach` leaves it running after the session ends. `jalon reconcile` compares the recorded pids with the operating system and marks a process `exited`, `killed` or `lost`; the brief lists `ORPHAN` processes (running, owned by an interrupted session) and `LOST` ones. `jalon kill <id>` ends one, `jalon adopt <id>` gives an orphan to the current session, and `jalon end --kill` ends the session's processes while `--detach` leaves them.
+
+## Sharing a store
+
+`jalon export PATH` writes a clean copy of the store. `jalon init --from PATH` creates a project from it and keeps its `project_id`; an older schema is migrated on open. `jalon restore` replaces the store with its backup and keeps the previous file as `.jalon/graph.rl.corrupt`.
 
 ## Development
 

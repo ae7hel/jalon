@@ -562,7 +562,7 @@ An error prints two lines on standard error: `error: <what went wrong>` and `fix
 | --- | --- | --- |
 | `jalon init` | `--from FILE`, `--agent-file PATH` | Creates `.jalon/` in the current directory with the store, the constraints, the indexes and the Meta node (schema version 1, a new `project_id`), and appends the two `.gitignore` lines, once, when that file exists and they are absent. With `--from`, the store is created from an exported file instead, keeping its `project_id` and migrating its schema if it is older (section 3.9). With `--agent-file`, the agent block of section 10.2 is written into PATH, which is created if missing; a block already there is replaced. On an existing project, `init` verifies the store, recreates missing constraints and indexes, applies `--agent-file`, and refuses `--from` with `file_exists`. |
 | `jalon info` | `--json` | Prints the store path and size, the schema version, the `project_id`, the Relate version linked into the executable, the number of nodes of each type, the number of active and interrupted sessions, and the number of running processes. |
-| `jalon doctor` | `--json` | Checks and reports; changes nothing; exit code 1 when a check fails. Checks: the store opens; the schema version is supported; the constraints and indexes exist; exactly one Meta node exists; no cycle exists on `DEPENDS_ON`, `SUBTASK_OF`, `BASED_ON` or `SUPERSEDES`; every `in_progress` task names an existing session in `claimed_by`; every `running` process has `pid`, `proc_start`, `boot_time` and `log_path`; every relationship joins the node types of section 4.5. |
+| `jalon doctor` | `--json`, `--agent-file PATH` | Checks and reports; changes nothing; exit code 1 when a check fails; with `--agent-file` (default `AGENTS.md`) it also reports whether the block of section 10.2 is present when that file exists. Checks: the store opens; the schema version is supported; the constraints and indexes exist; exactly one Meta node exists; no cycle exists on `DEPENDS_ON`, `SUBTASK_OF`, `BASED_ON` or `SUPERSEDES`; every `in_progress` task names an existing session in `claimed_by`; every `running` process has `pid`, `proc_start`, `boot_time` and `log_path`; every relationship joins the node types of section 4.5. |
 | `jalon export FILE` | | Writes a complete copy of the store to FILE, with every node, relationship and event, archived ones included, and applies the changes of section 3.8 to the copy. FILE ends in `.rl` and must not exist (`file_exists`). The source store is not changed. Each change of section 3.8 written to the copy comes with its `status` event, session `system`. |
 | `jalon restore` | | Replaces the store with `.jalon/graph.rl.bak` and keeps the replaced store as `.jalon/graph.rl.corrupt`, replacing an earlier one. Fails with `backup_missing` when there is no backup. |
 
@@ -701,11 +701,11 @@ This project keeps its working state in a local graph. `jalon help` lists every 
 
 Core loop:
 1. Start: `jalon start --model <model> --agent <agent>`. Read the brief; do not ask the user what was going on.
-2. Begin: `jalon add task "<title>" --files <paths> --depends-on <ids> --based-on <ids>`, then `jalon take <id>`. Pass only the flags that apply; add a file found later with `jalon set <id> --files <path>`.
+2. Begin: `jalon add task "<title>" --files <paths> --depends-on <ids> --based-on <ids>`, then `jalon take <id>`. One task is one outcome and a few files; split the rest into tasks and link them with `--depends-on`. Pass only the flags that apply; add a file found later with `jalon set <id> --files <path>`.
 3. Before editing a file: `jalon file <path>` shows the tasks and decisions that concern it.
-4. Finish: `jalon done <id> --note "<where it stands>" --next <id>`.
+4. Finish: `jalon done <id> --note "<where it stands>" --next <id>`, then commit. Keep the commit with the task: `jalon set <id> --note "commit <sha>"`.
 5. Long command: `jalon run --task <id> -- <command>`. Never start a background process directly.
-6. Stop: `jalon end --kill`, or `jalon end --detach` to keep processes running.
+6. Stop: always `jalon end --kill`, or `jalon end --detach` to keep processes running.
 
 Decisions: `jalon add decision "<title>" --status decided --reason "..."`; a failed approach with `--status rejected --reason "..."`. Never contradict a DECIDED item: `jalon supersede <id> "<new title>" --reason "..."`. Do not retry a REJECTED approach.
 

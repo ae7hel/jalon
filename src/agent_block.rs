@@ -18,11 +18,11 @@ This project keeps its working state in a local graph. `jalon help` lists every 
 
 Core loop:
 1. Start: `jalon start --model <model> --agent <agent>`. Read the brief; do not ask the user what was going on.
-2. Begin: `jalon add task "<title>" --files <paths> --depends-on <ids> --based-on <ids>`, then `jalon take <id>`. Pass only the flags that apply; add a file found later with `jalon set <id> --files <path>`.
+2. Begin: `jalon add task "<title>" --files <paths> --depends-on <ids> --based-on <ids>`, then `jalon take <id>`. One task is one outcome and a few files; split the rest into tasks and link them with `--depends-on`. Pass only the flags that apply; add a file found later with `jalon set <id> --files <path>`.
 3. Before editing a file: `jalon file <path>` shows the tasks and decisions that concern it.
-4. Finish: `jalon done <id> --note "<where it stands>" --next <id>`.
+4. Finish: `jalon done <id> --note "<where it stands>" --next <id>`, then commit. Keep the commit with the task: `jalon set <id> --note "commit <sha>"`.
 5. Long command: `jalon run --task <id> -- <command>`. Never start a background process directly.
-6. Stop: `jalon end --kill`, or `jalon end --detach` to keep processes running.
+6. Stop: always `jalon end --kill`, or `jalon end --detach` to keep processes running.
 
 Decisions: `jalon add decision "<title>" --status decided --reason "..."`; a failed approach with `--status rejected --reason "..."`. Never contradict a DECIDED item: `jalon supersede <id> "<new title>" --reason "..."`. Do not retry a REJECTED approach.
 
