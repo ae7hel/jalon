@@ -8,7 +8,7 @@ use crate::output;
 use crate::process;
 use crate::store::{query, schema};
 
-pub fn reconcile(ctx: &mut Ctx, json: bool) -> Result<(), AppError> {
+pub fn reconcile(ctx: &mut Ctx) -> Result<(), AppError> {
     let changes = process::reconcile_ctx(ctx)?;
     let mut orphans: Vec<String> = Vec::new();
     for p in ctx.snap.processes.iter().filter(|p| p.status == "running") {
@@ -28,7 +28,7 @@ pub fn reconcile(ctx: &mut Ctx, json: bool) -> Result<(), AppError> {
             orphans.push(p.id.clone());
         }
     }
-    if json {
+    if ctx.json {
         let changes_json: Vec<serde_json::Value> = changes
             .iter()
             .map(|c| serde_json::json!({"id": c.id, "from": c.from, "to": c.to}))

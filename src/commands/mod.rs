@@ -164,12 +164,7 @@ pub fn stale_minutes() -> i64 {
         .unwrap_or(15)
 }
 
-pub fn is_json(command: &Command) -> bool {
-    command_json(command)
-}
-
 pub fn dispatch(cli: Cli) -> Result<(), AppError> {
-    let json = command_json(&cli.command);
     match &cli.command {
         Command::Init { from, agent_file } => {
             let store = Store::for_init(cli.store.clone());
@@ -203,6 +198,21 @@ pub fn dispatch(cli: Cli) -> Result<(), AppError> {
             crate::output::out(&format!("ok: restored {}", store.display_path()));
             return Ok(());
         }
+        Command::Completions { shell } => {
+            let script = crate::completions::render(shell)?;
+            if cli.json {
+                crate::output::json_out(&serde_json::json!({
+                    "shell": shell,
+                    "script": script,
+                }));
+            } else {
+                crate::output::raw(&script);
+            }
+            return Ok(());
+        }
+        Command::Update { check } => {
+            return crate::update::run(*check);
+        }
         Command::Run {
             task,
             detach,
@@ -221,7 +231,7 @@ pub fn dispatch(cli: Cli) -> Result<(), AppError> {
     }
     let store = Store::discover(cli.store.clone())?;
     let mut ctx = Ctx::open(store)?;
-    ctx.json = json;
+    ctx.json = cli.json;
     let write = command_writes(&cli.command);
     if write {
         ctx.begin()?;
@@ -296,17 +306,18 @@ fn edit_distance(a: &str, b: &str) -> usize {
 fn run(ctx: &mut Ctx, command: Command) -> Result<(), AppError> {
     match command {
         Command::Init { .. } => Ok(()),
-        Command::Info { json } => store_cmds::info(ctx, json),
-        Command::Doctor { json } => store_cmds::doctor(ctx, json),
+        Command::Info => store_cmds::info(ctx),
+        Command::Doctor => store_cmds::doctor(ctx),
         Command::Export { .. } => Ok(()),
         Command::Restore => Ok(()),
+        Command::Completions { .. } => Ok(()),
+        Command::Update { .. } => Ok(()),
         Command::Start(args) => session_cmds::start(ctx, args),
         Command::Brief {
             small,
             full,
-            json,
             session,
-        } => session_cmds::brief(ctx, small && !full, full, json, session.as_deref()),
+        } => session_cmds::brief(ctx, small && !full, full, session.as_deref()),
         Command::End {
             kill,
             detach,
@@ -390,10 +401,10 @@ fn run(ctx: &mut Ctx, command: Command) -> Result<(), AppError> {
         // `run` is dispatched before the context opens (SPEC 7.1: the wrapper
         // never holds the lock while its command runs).
         Command::Run { .. } => Ok(()),
-        Command::Reconcile { json } => process_cmds::reconcile(ctx, json),
+        Command::Reconcile => process_cmds::reconcile(ctx),
         Command::Kill { id, session } => process_cmds::kill(ctx, &id, session.as_deref()),
         Command::Adopt { id, session } => process_cmds::adopt(ctx, &id, session.as_deref()),
-        Command::Show { id, json } => read_cmds::show(ctx, &id, json),
+        Command::Show { id } => read_cmds::show(ctx, &id),
         Command::List {
             kind,
             status,
@@ -404,7 +415,6 @@ fn run(ctx: &mut Ctx, command: Command) -> Result<(), AppError> {
             all,
             session,
             limit,
-            json,
         } => read_cmds::list(
             ctx,
             kind.as_deref(),
@@ -416,16 +426,14 @@ fn run(ctx: &mut Ctx, command: Command) -> Result<(), AppError> {
             all,
             session.as_deref(),
             limit,
-            json,
         ),
-        Command::Impact { id, json } => read_cmds::impact(ctx, &id, json),
+        Command::Impact { id } => read_cmds::impact(ctx, &id),
         Command::Log {
             limit,
             since,
             session,
             target,
             kind,
-            json,
         } => read_cmds::log(
             ctx,
             limit,
@@ -433,32 +441,16 @@ fn run(ctx: &mut Ctx, command: Command) -> Result<(), AppError> {
             session.as_deref(),
             target.as_deref(),
             kind.as_deref(),
-            json,
         ),
-        Command::File { path, all, json } => read_cmds::file(ctx, &path, all, json),
-    }
-}
-
-fn command_json(command: &Command) -> bool {
-    match command {
-        Command::Info { json }
-        | Command::Doctor { json }
-        | Command::Reconcile { json }
-        | Command::Show { json, .. }
-        | Command::Impact { json, .. }
-        | Command::List { json, .. }
-        | Command::Log { json, .. } => *json,
-        Command::Start(args) => args.json,
-        Command::Brief { json, .. } => *json,
-        _ => false,
+        Command::File { path, all } => read_cmds::file(ctx, &path, all),
     }
 }
 
 fn command_writes(command: &Command) -> bool {
     !matches!(
         command,
-        Command::Info { .. }
-            | Command::Doctor { .. }
+        Command::Info
+            | Command::Doctor
             | Command::Export { .. }
             | Command::Restore
             | Command::Brief { .. }
@@ -467,6 +459,8 @@ fn command_writes(command: &Command) -> bool {
             | Command::Impact { .. }
             | Command::Log { .. }
             | Command::File { .. }
+            | Command::Completions { .. }
+            | Command::Update { .. }
     )
 }
 

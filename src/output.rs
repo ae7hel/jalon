@@ -1,11 +1,33 @@
 //! Every line of text Jalon prints: relative ages, clock times, padded labels,
 //! confirmation lines and JSON. No colors, no progress output (SPEC 9.1).
 
+use std::cell::RefCell;
 use std::process::exit;
 
 use crate::error::AppError;
 use crate::model::rules::{civil_from_days, is_interrupted};
 use crate::model::SessionRec;
+
+/// One line of text, or one confirmation, held back while `--json` is on.
+enum Pending {
+    Text(String),
+    Confirm { verb: String, ids: String },
+}
+
+thread_local! {
+    static JSON_MODE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static PENDING: RefCell<Vec<Pending>> = const { RefCell::new(Vec::new()) };
+    static PRINTED_JSON: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Chooses the output mode of the whole run (SPEC 9.1: `--json` is global).
+pub fn set_json(on: bool) {
+    JSON_MODE.with(|mode| mode.set(on));
+}
+
+pub fn json_mode() -> bool {
+    JSON_MODE.with(|mode| mode.get())
+}
 
 pub fn now_ms() -> i64 {
     match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
@@ -53,14 +75,72 @@ pub fn brief_line(label: &str, content: &str) -> String {
 
 /// `ok: added t-4f2a`
 pub fn ok_line(verb: &str, ids: &str) {
+    if json_mode() {
+        PENDING.with(|pending| {
+            pending.borrow_mut().push(Pending::Confirm {
+                verb: verb.to_string(),
+                ids: ids.to_string(),
+            })
+        });
+        return;
+    }
     println!("ok: {verb} {ids}");
 }
 
 pub fn out(line: &str) {
+    if json_mode() {
+        PENDING.with(|pending| pending.borrow_mut().push(Pending::Text(line.to_string())));
+        return;
+    }
     println!("{line}");
 }
 
+/// Prints a multi-line block as it is, without buffering (completion scripts).
+pub fn raw(text: &str) {
+    print!("{text}");
+    if !text.ends_with('\n') {
+        println!();
+    }
+}
+
+/// Ends a successful run: emits the confirmations and lines held back by
+/// `--json` as one object. In text mode this does nothing.
+pub fn flush() {
+    if !json_mode() {
+        return;
+    }
+    let printed = PRINTED_JSON.with(|flag| flag.get());
+    if printed {
+        // The command already printed its own JSON object.
+        PENDING.with(|pending| pending.borrow_mut().clear());
+        return;
+    }
+    let entries = PENDING.with(|pending| pending.borrow_mut().drain(..).collect::<Vec<_>>());
+    if entries.is_empty() {
+        println!("{}", serde_json::json!({"ok": true}));
+        return;
+    }
+    if let [Pending::Confirm { verb, ids }] = entries.as_slice() {
+        println!(
+            "{}",
+            serde_json::json!({"ok": true, "action": verb, "ids": ids})
+        );
+        return;
+    }
+    let output: Vec<serde_json::Value> = entries
+        .iter()
+        .map(|entry| match entry {
+            Pending::Text(line) => serde_json::Value::String(line.clone()),
+            Pending::Confirm { verb, ids } => {
+                serde_json::json!({"action": verb, "ids": ids})
+            }
+        })
+        .collect();
+    println!("{}", serde_json::json!({"ok": true, "output": output}));
+}
+
 pub fn failed(err: &AppError, json: bool) -> i32 {
+    PENDING.with(|pending| pending.borrow_mut().clear());
     if json {
         let value = serde_json::json!({
             "error": {
@@ -79,6 +159,7 @@ pub fn failed(err: &AppError, json: bool) -> i32 {
 }
 
 pub fn json_out(value: &serde_json::Value) {
+    PRINTED_JSON.with(|flag| flag.set(true));
     println!("{value}");
 }
 
@@ -94,6 +175,7 @@ pub fn session_state(s: &SessionRec, now: i64, stale_minutes: i64) -> &'static s
 }
 
 pub fn die(code: i32) -> ! {
+    flush();
     exit(code)
 }
 

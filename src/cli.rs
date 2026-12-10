@@ -7,12 +7,16 @@ use clap::{Args, Parser, Subcommand};
     name = "jalon",
     version,
     about = "Keep the state of agent work in one graph file",
-    disable_help_subcommand = true
+    after_help = "Run `jalon help <command>` or `jalon <command> --help` for the options of a command."
 )]
 pub struct Cli {
     /// Path of the store (same as JALON_STORE)
     #[arg(long, global = true, value_name = "PATH")]
     pub store: Option<String>,
+
+    /// Print one JSON object instead of text (SPEC 9.1)
+    #[arg(long, global = true)]
+    pub json: bool,
 
     #[command(subcommand)]
     pub command: Command,
@@ -28,15 +32,9 @@ pub enum Command {
         agent_file: Option<String>,
     },
     /// Print facts about the store
-    Info {
-        #[arg(long)]
-        json: bool,
-    },
+    Info,
     /// Check the store and report
-    Doctor {
-        #[arg(long)]
-        json: bool,
-    },
+    Doctor,
     /// Write a clean copy of the store
     Export { file: String },
     /// Replace the store with its backup
@@ -49,8 +47,6 @@ pub enum Command {
         small: bool,
         #[arg(long)]
         full: bool,
-        #[arg(long)]
-        json: bool,
         #[arg(long, value_name = "ID")]
         session: Option<String>,
     },
@@ -188,10 +184,7 @@ pub enum Command {
         command: Vec<String>,
     },
     /// Check running processes against the operating system
-    Reconcile {
-        #[arg(long)]
-        json: bool,
-    },
+    Reconcile,
     /// End a running process
     Kill {
         id: String,
@@ -205,11 +198,7 @@ pub enum Command {
         session: Option<String>,
     },
     /// Print one node, its states and its events
-    Show {
-        id: String,
-        #[arg(long)]
-        json: bool,
-    },
+    Show { id: String },
     /// List nodes
     List {
         #[arg(long = "type", value_name = "TYPE")]
@@ -230,15 +219,9 @@ pub enum Command {
         session: Option<String>,
         #[arg(long, value_name = "N")]
         limit: Option<usize>,
-        #[arg(long)]
-        json: bool,
     },
     /// What depends on this task or decision
-    Impact {
-        id: String,
-        #[arg(long)]
-        json: bool,
-    },
+    Impact { id: String },
     /// Print the event log
     Log {
         #[arg(long, value_name = "N")]
@@ -251,16 +234,23 @@ pub enum Command {
         target: Option<String>,
         #[arg(long, value_name = "KIND")]
         kind: Option<String>,
-        #[arg(long)]
-        json: bool,
     },
     /// What touches this file
     File {
         path: String,
         #[arg(long)]
         all: bool,
+    },
+    /// Print a completion script for a shell (bash, zsh or fish)
+    Completions {
+        #[arg(value_name = "SHELL")]
+        shell: String,
+    },
+    /// Install the newest official release of jalon
+    Update {
+        /// Only report whether a newer release exists
         #[arg(long)]
-        json: bool,
+        check: bool,
     },
 }
 
@@ -274,8 +264,6 @@ pub struct StartArgs {
     pub small: bool,
     #[arg(long)]
     pub full: bool,
-    #[arg(long)]
-    pub json: bool,
 }
 
 #[derive(Debug, Subcommand)]
