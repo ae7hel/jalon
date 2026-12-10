@@ -186,7 +186,23 @@ pub fn run_cli(store_arg: Option<String>, request: RunRequest) -> Result<(), App
     let command = request.command.join(" ");
     if !request.detach {
         let (id, _writer, log_path) = create_node(&store, &request, &command, false)?;
-        let code = spawn_wait_record(&store, &request, &id, &log_path, command.as_str(), false)?;
+        let code = match spawn_wait_record(
+            &store,
+            &request,
+            &id,
+            &log_path,
+            command.as_str(),
+            false,
+            None,
+        ) {
+            Ok(code) => code,
+            Err(error) => {
+                // The node exists and nothing will record its end: a process
+                // that never started is `lost`, not `running` forever.
+                let _ = record_end(&store, &id, "lost", None);
+                return Err(error);
+            }
+        };
         out(&format!("ok: ran {id}"));
         if code != 0 {
             crate::output::die(code);
@@ -216,10 +232,27 @@ pub fn run_cli(store_arg: Option<String>, request: RunRequest) -> Result<(), App
         match create_node(&store, &request, &command, true) {
             Ok((id, _writer, log_path)) => {
                 os::write_fd(write_fd, format!("{id}\n").as_bytes());
-                os::close(write_fd);
-                let code =
-                    spawn_wait_record(&store, &request, &id, &log_path, command.as_str(), true)
-                        .unwrap_or(1);
+                // The pid goes down the same pipe once it is recorded, so that
+                // the caller never returns before the store knows the pid
+                // (otherwise an immediate `reconcile` would call the process
+                // lost).
+                let code = match spawn_wait_record(
+                    &store,
+                    &request,
+                    &id,
+                    &log_path,
+                    command.as_str(),
+                    true,
+                    Some(write_fd),
+                ) {
+                    Ok(code) => code,
+                    Err(error) => {
+                        let _ = record_end(&store, &id, "lost", None);
+                        os::write_fd(write_fd, format!("error:{}\n", error.message).as_bytes());
+                        os::close(write_fd);
+                        1
+                    }
+                };
                 os::exit_now(code);
             }
             Err(error) => {
@@ -231,8 +264,8 @@ pub fn run_cli(store_arg: Option<String>, request: RunRequest) -> Result<(), App
     }
     os::close(write_fd);
     let line = os::read_line(read_fd);
-    os::close(read_fd);
     if let Some(message) = line.strip_prefix("error:") {
+        os::close(read_fd);
         return Err(AppError::store(
             "process_error",
             message.to_string(),
@@ -240,9 +273,26 @@ pub fn run_cli(store_arg: Option<String>, request: RunRequest) -> Result<(), App
         ));
     }
     if line.is_empty() {
+        os::close(read_fd);
         return Err(AppError::store(
             "process_error",
             "the detached supervisor stopped before it created the process",
+            "retry, or run the command in the foreground",
+        ));
+    }
+    let started = os::read_line(read_fd);
+    os::close(read_fd);
+    if let Some(message) = started.strip_prefix("error:") {
+        return Err(AppError::store(
+            "process_error",
+            message.to_string(),
+            "check the command and the project directory",
+        ));
+    }
+    if started.is_empty() {
+        return Err(AppError::store(
+            "process_error",
+            "the detached supervisor stopped before it started the command",
             "retry, or run the command in the foreground",
         ));
     }
@@ -257,6 +307,7 @@ fn spawn_wait_record(
     log_path: &str,
     command: &str,
     detached: bool,
+    notify: Option<i32>,
 ) -> Result<i32, AppError> {
     let _ = command;
     let log = absolute(store, log_path);
@@ -274,6 +325,11 @@ fn spawn_wait_record(
         .map(|(s, _)| s)
         .unwrap_or_else(os::boot_time);
     record_start(store, id, pid, proc_start)?;
+    if let Some(fd) = notify {
+        // Only now is the pid in the store: tell the waiting caller.
+        os::write_fd(fd, format!("{pid}\n").as_bytes());
+        os::close(fd);
+    }
     if !detached {
         os::forward_terminal_signals(pid);
     }

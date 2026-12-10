@@ -93,3 +93,39 @@ fn p1_a_dead_pid_becomes_lost() {
     let listed = p.ok(&["list", "--type", "process"]);
     assert!(listed.contains("lost"), "{listed}");
 }
+
+#[test]
+fn p2_detach_returns_only_once_the_pid_is_recorded() {
+    let p = Project::new("p2pid");
+    p.init();
+    p.start();
+    // No sleep here: the command must not return before the pid is stored,
+    // otherwise an immediate reconcile calls a live process lost.
+    p.ok(&["run", "--detach", "--", "sleep", "30"]);
+    p.ok(&["end", "--detach"]);
+    let listed = p.ok(&["list", "--type", "process"]);
+    assert!(listed.contains("running"), "{listed}");
+    assert!(!listed.contains("pid 0"), "{listed}");
+    let after = p.ok(&["reconcile"]);
+    assert!(!after.contains("lost"), "{after}");
+    assert!(p.ok(&["list", "--type", "process"]).contains("running"));
+    let id = listed.split_whitespace().next().expect("id").to_string();
+    p.start();
+    p.ok(&["kill", &id]);
+}
+
+#[test]
+fn p2_a_command_that_cannot_start_becomes_lost() {
+    let p = Project::new("p2bad");
+    p.init();
+    p.start();
+    let out = p.fail(&["run", "--", "no-such-program-anywhere"]);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("could not be started"));
+    let listed = p.ok(&["list", "--type", "process"]);
+    assert!(listed.contains("lost"), "{listed}");
+    let out = p.fail(&["run", "--detach", "--", "no-such-program-anywhere"]);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("could not be started"));
+    let listed = p.ok(&["list", "--type", "process"]);
+    assert_eq!(listed.matches("lost").count(), 2, "{listed}");
+    assert!(!listed.contains("running"), "{listed}");
+}

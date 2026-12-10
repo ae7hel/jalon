@@ -62,10 +62,27 @@ fn cpu_seconds(pid: i64) -> Option<u64> {
 }
 
 #[cfg(target_os = "macos")]
-fn cpu_seconds(_pid: i64) -> Option<u64> {
-    // The macOS process API has no cheap cumulative CPU time without libproc;
-    // the brief leaves the figure out (SPEC 8.2).
-    None
+fn cpu_seconds(pid: i64) -> Option<u64> {
+    // `proc_pid_rusage` is the in-kernel query `ps` itself uses; it needs no
+    // entitlement for one's own processes. The buffer must be a
+    // `rusage_info_v4` when the flavor is `RUSAGE_INFO_V4`.
+    // SAFETY: zeroing a plain C struct of integers, a byte array and a uuid
+    // is a valid representation.
+    let mut info: libc::rusage_info_v4 = unsafe { std::mem::zeroed() };
+    // SAFETY: the flavor and the pointed-to type match, and the call only
+    // writes into the buffer we own.
+    let rc = unsafe {
+        libc::proc_pid_rusage(
+            pid as libc::c_int,
+            libc::RUSAGE_INFO_V4,
+            &mut info as *mut libc::rusage_info_v4 as *mut libc::rusage_info_t,
+        )
+    };
+    if rc != 0 {
+        return None;
+    }
+    // Both fields are in nanoseconds.
+    Some((info.ri_user_time + info.ri_system_time) / 1_000_000_000)
 }
 
 /// Sends a signal to the process group led by `pid`.

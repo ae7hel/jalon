@@ -66,3 +66,24 @@ fn r5_nothing_is_deleted_and_unlink_removes_only_listed_types() {
     let shown = p.ok(&["show", &a]);
     assert!(shown.contains("<- CREATED"), "CREATED link lost: {shown}");
 }
+
+#[test]
+fn r4_touches_paths_are_normalized_and_bounded() {
+    let p = Project::new("r4");
+    p.init();
+    p.start();
+    let t = p.task("Touches");
+
+    // SPEC 4.4: a path outside the project root is refused.
+    let out = p.fail(&["link", &t, "TOUCHES", "../../etc/passwd"]);
+    assert!(String::from_utf8_lossy(&out.stderr).contains("outside the project root"));
+
+    // A relative path with `.` and `..` is stored normalized.
+    let out = p.ok(&["link", &t, "TOUCHES", "./src/../README.md"]);
+    assert!(out.contains("README.md"), "{out}");
+    let out = p.ok(&["list", "--type", "file"]);
+    assert!(out.contains("README.md") && !out.contains(".."), "{out}");
+
+    // `unlink` finds the edge through the same normalization.
+    p.ok(&["unlink", &t, "TOUCHES", "README.md"]);
+}

@@ -336,6 +336,21 @@ pub fn check_decision(d: &DecisionRec, op: DecisionOp) -> Result<(), AppError> {
 
 /// Archiving rules of SPEC 5.5. `None` when the item may be archived.
 pub fn archive_refusal(snap: &Snapshot, id: &str) -> Option<AppError> {
+    // Archiving an archived item would only add a second event and touch the
+    // item again: SPEC 5.5 lets an item be archived once.
+    let archived = snap
+        .task(id)
+        .map(|t| t.archived)
+        .or_else(|| snap.decision(id).map(|d| d.archived))
+        .or_else(|| snap.process(id).map(|p| p.archived))
+        .unwrap_or(false);
+    if archived {
+        return Some(AppError::refused(
+            "not_archivable",
+            format!("{id} is already archived"),
+            "run `jalon unarchive` first, or leave it out",
+        ));
+    }
     if let Some(t) = snap.task(id) {
         if !task_is_closed(t) {
             return Some(AppError::refused(
@@ -579,6 +594,17 @@ mod tests {
         );
         let err = check_task(&s, s.task("t-a").unwrap(), TaskOp::Done).unwrap_err();
         assert_eq!(err.code, "open_child");
+    }
+
+    #[test]
+    fn archiving_an_archived_item_is_refused() {
+        let mut archived = task("t-a", DONE);
+        archived.archived = true;
+        let s = snap(vec![archived, task("t-b", DONE)], vec![], vec![]);
+        let err = archive_refusal(&s, "t-a").expect("a refusal");
+        assert_eq!(err.code, "not_archivable");
+        // A closed item that is not archived yet is still accepted.
+        assert!(archive_refusal(&s, "t-b").is_none());
     }
 
     #[test]
