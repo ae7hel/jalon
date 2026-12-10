@@ -106,6 +106,7 @@ jalon/
 ├── SPEC.md                    The specification (owner only)
 ├── DEPENDENCIES.md            Register of dependencies and proposals (section 8)
 ├── README.md                  Public documentation, owned by the agents (section 9)
+├── DOCS.md                    Deeper guide: architecture, commands, hooks
 ├── LICENSE                    MIT
 ├── install.sh                 Installer: release asset with sha256, `--local` build, `--uninstall`, completion injection
 ├── Cargo.toml                 Crate `jalon` (library and binary); the dependencies of DEPENDENCIES.md

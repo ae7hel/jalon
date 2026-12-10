@@ -204,20 +204,153 @@ markers. A second run replaces the block in place without touching the
 rest of the file. It carries the ten rules of SPEC 10.1 as a seven-step
 core loop, a decisions paragraph and a habits paragraph.
 
-## 9. Sharing and migration (SPEC 3.8, 3.9)
+## 9. Making the routine stick (SPEC 10.3)
+
+The block of SPEC 10.2 is a request. An agent that never opens `AGENTS.md`,
+or that does not know its own model or harness, skips it. Hooks turn the
+request into a rule: the host runs `jalon start` when the session opens, so
+the brief is already in the context before the first prompt.
+
+The loop the agent must keep:
+
+```text
+start -> brief -> (plan: add, --parent, --depends-on) -> take -> work
+      -> done --note -> brief -> ... -> end --detach
+```
+
+- One task at a time, in the order of the `READY` lines.
+- A task that needs more than a few files becomes a parent task; its parts
+  are created with `--parent`.
+- `jalon done <id> --next <id>` takes the next task in the same
+  transaction.
+
+### Claude Code
+
+`SessionStart` plain stdout is added to the context; `SessionEnd` is a side
+effect only. Commit `.claude/settings.json`, or put the same block in
+`~/.claude/settings.json` for every project:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'jalon end --detach >/dev/null 2>&1; jalon start'"
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [{ "type": "command", "command": "jalon brief" }]
+      }
+    ],
+    "SessionEnd": [
+      { "hooks": [{ "type": "command", "command": "jalon end --detach" }] }
+    ]
+  }
+}
+```
+
+`jalon end --detach` first closes a session left active by a previous
+window, so `jalon start` never leaves two active sessions behind. At
+compaction, `jalon brief` refreshes the state without creating a session.
+
+### Cursor
+
+Project hooks live in `.cursor/hooks.json` and run from the project root.
+`sessionStart` receives JSON on stdin and answers JSON on stdout: the brief
+goes in `additional_context`.
+
+```json
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [{ "command": ".cursor/hooks/jalon-start.sh" }],
+    "sessionEnd": [{ "command": "jalon end --detach" }]
+  }
+}
+```
+
+`.cursor/hooks/jalon-start.sh`, made executable with `chmod +x` (needs
+`jq`):
+
+```sh
+#!/bin/sh
+# Runs jalon start and returns its brief as Cursor session context.
+out=$(sh -c 'jalon end --detach >/dev/null 2>&1; jalon start' 2>&1) || true
+jq -n --arg c "${out:-jalon start failed}" '{additional_context: $c}'
+```
+
+### Codex
+
+Codex reads `.codex/hooks.json` in a trusted project, or
+`$CODEX_HOME/hooks.json` (by default `~/.codex/hooks.json`).
+`SessionStart` plain stdout is added as developer context; `SessionEnd`
+runs synchronously and is limited to three seconds.
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'jalon end --detach >/dev/null 2>&1; jalon start'"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          { "type": "command", "command": "jalon end --detach", "timeout": 3 }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Codex asks you to review and trust a hook before it runs: open `/hooks` in
+the CLI. A changed command is a new hook and needs a new review.
+
+### If the host has no hooks
+
+`jalon start` without an option always works, and a command that writes
+without a session fails with `no_session` and the line
+`fix: run `jalon start` first; it needs no option`. The error itself sends
+the agent back to the brief.
+
+### The commands that save a round trip
+
+| Moment | Command |
+| --- | --- |
+| Before editing a file | `jalon file <path>` |
+| Before changing what others rest on | `jalon impact <id>` |
+| Before redoing something | `jalon show <id>` |
+| When a task stalls | `jalon log --since 2h` |
+| When the brief is capped | `jalon list --ready`, `--blocked`, `--doubtful` |
+
+## 10. Sharing and migration (SPEC 3.8, 3.9)
 
 `jalon export PATH` / `jalon restore PATH` move the store between
 machines. Schema version is checked on open; migration scaffold lives in
 `src/store/mod.rs`. `project_id` is stored in the `Meta` node.
 
-## 10. Processes (SPEC 7)
+## 11. Processes (SPEC 7)
 
 `jalon run --task ID -- CMD` wraps a command and records it. `--detach`
 leaves it running. `jalon reconcile` updates states from the OS.
 `jalon kill ID` ends a recorded process. `jalon adopt ID` takes over an
 orphan. `jalon end --kill` / `--detach` handles session-owned processes.
 
-## 11. Reading state after a section ends
+## 12. Reading state after a section ends
 
 The brief summarizes; full detail is one command away:
 
@@ -232,7 +365,7 @@ jalon file src/foo.rs        # everything touching a file
 `jalon brief --full` raises the caps; `jalon list --all` includes
 archived items.
 
-## 12. Development
+## 13. Development
 
 ```sh
 cargo fmt --all --check
@@ -243,6 +376,6 @@ cargo test
 Branches: `main` (released), `dev` (integration), `feat/*`, `fix/*`,
 `test/*`, `docs/*`, `chore/*`. See `AGENTS.md` for the full workflow.
 
-## 13. License
+## 14. License
 
 MIT.

@@ -73,14 +73,14 @@ It removes `~/.local/bin/jalon` and the `jalon` completion block from `~/.bashrc
 ```bash
 mkdir my-project && cd my-project
 jalon init --agent-file AGENTS.md      # creates .jalon/graph.rl and installs the agent rules
-jalon start --model sonnet --agent claude-code
+jalon start                             # no option needed; add --model/--agent if known
 jalon add task "Write the refresh tests" --priority 1 --files src/refresh.rs
 jalon take t-xxxx                       # the id printed by `add task`
 jalon done t-xxxx --note "green"
 jalon brief
 ```
 
-Commands that write need an active session; `jalon start` creates one. `jalon end --kill` (or `--detach`) closes it and writes `.jalon/graph.rl.bak`.
+Commands that write need an active session; `jalon start` creates one. `jalon end --kill` (or `--detach`) closes it and writes `.jalon/graph.rl.bak`. To make your agent run this without being asked, see [Make the agent use it](#make-the-agent-use-it).
 
 ### Agent file
 
@@ -132,6 +132,34 @@ jalon --store demo/graph.rl list --all
 The persistent store of a project is `.jalon/graph.rl`, created by `jalon init`. It is a standard Relate single-file store: the write-ahead log, the snapshot and the catalog in one file. Its siblings are `.jalon/graph.rl.bak` (written by `jalon end`), `.jalon/graph.rl.corrupt` (kept by `jalon restore`), `.jalon/lock` and `.jalon/logs/`.
 
 The store committed in this repository is `demo/graph.rl`, used by the demo commands above. It is a single file a judge can inspect: copy it, open it with `jalon --store demo/graph.rl show <id>`, or export it again. With `--store` or `JALON_STORE`, Jalon writes the lock, the backup and the logs next to that store instead.
+
+## Make the agent use it
+
+`jalon init --agent-file AGENTS.md` writes the rules, but an agent that never opens the file, or that does not know its model, skips them. Two more layers make the routine hold: a session hook that runs `jalon start` and puts the brief in the agent's context, and the refusal of every write outside a session, whose error says `run jalon start first`.
+
+```mermaid
+flowchart LR
+  hook["SessionStart hook"] --> start["jalon start"]
+  start --> brief["brief"]
+  brief --> ready{"READY line?"}
+  ready -->|yes| take["jalon take"] --> work["work"] --> done["jalon done --note"] --> brief
+  ready -->|no| end["jalon end --detach"]
+  end --> hook2["SessionEnd hook"]
+```
+
+The loop: one task at a time, in `READY` order; a task that needs more than a few files becomes a parent, and its parts are added with `--parent`; `done --next <id>` takes the next task in the same call.
+
+The commands that save a round trip:
+
+| Moment | Command |
+| --- | --- |
+| Before editing a file | `jalon file <path>` |
+| Before changing what others rest on | `jalon impact <id>` |
+| Before redoing something | `jalon show <id>` |
+| When a task stalls | `jalon log --since 2h` |
+| When the brief is capped | `jalon list --ready`, `--blocked`, `--doubtful` |
+
+Ready-to-paste hooks for Claude Code, Cursor and Codex are in [`DOCS.md`](DOCS.md#9-making-the-routine-stick-spec-103), with the exact `settings.json` and `hooks.json` files and the one-line script Cursor needs.
 
 ## Why the name Jalon
 

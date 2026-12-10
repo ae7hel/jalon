@@ -255,7 +255,7 @@ pub fn ok_line(verb: &str, ids: &str) {
         });
         return;
     }
-    println!("{}", confirmation(&format!("ok: {verb} {ids}")));
+    print_line(&confirmation(&format!("ok: {verb} {ids}")));
 }
 
 /// A `hint:` line of text output (SPEC 9.6). It is never part of JSON.
@@ -263,7 +263,15 @@ pub fn hint(text: &str) {
     if json_mode() {
         return;
     }
-    println!("hint: {text}");
+    print_line(&format!("hint: {text}"));
+}
+
+/// Writes one line to stdout and ignores a closed pipe, so `jalon list | head`
+/// ends quietly instead of panicking (SPEC 9.1).
+fn print_line(text: &str) {
+    use std::io::Write;
+    let mut stdout = std::io::stdout().lock();
+    let _ = writeln!(stdout, "{text}");
 }
 
 pub fn out(line: &str) {
@@ -271,14 +279,16 @@ pub fn out(line: &str) {
         PENDING.with(|pending| pending.borrow_mut().push(Pending::Text(line.to_string())));
         return;
     }
-    println!("{}", confirmation(line));
+    print_line(&confirmation(line));
 }
 
 /// Prints a multi-line block as it is, without buffering (completion scripts).
 pub fn raw(text: &str) {
-    print!("{text}");
+    use std::io::Write;
+    let mut stdout = std::io::stdout().lock();
+    let _ = stdout.write_all(text.as_bytes());
     if !text.ends_with('\n') {
-        println!();
+        let _ = stdout.write_all(b"\n");
     }
 }
 
@@ -296,14 +306,11 @@ pub fn flush() {
     }
     let entries = PENDING.with(|pending| pending.borrow_mut().drain(..).collect::<Vec<_>>());
     if entries.is_empty() {
-        println!("{}", serde_json::json!({"ok": true}));
+        print_line(&serde_json::json!({"ok": true}).to_string());
         return;
     }
     if let [Pending::Confirm { verb, ids }] = entries.as_slice() {
-        println!(
-            "{}",
-            serde_json::json!({"ok": true, "action": verb, "ids": ids})
-        );
+        print_line(&serde_json::json!({"ok": true, "action": verb, "ids": ids}).to_string());
         return;
     }
     let output: Vec<serde_json::Value> = entries
@@ -315,7 +322,7 @@ pub fn flush() {
             }
         })
         .collect();
-    println!("{}", serde_json::json!({"ok": true, "output": output}));
+    print_line(&serde_json::json!({"ok": true, "output": output}).to_string());
 }
 
 pub fn failed(err: &AppError, json: bool) -> i32 {
@@ -329,7 +336,7 @@ pub fn failed(err: &AppError, json: bool) -> i32 {
                 "retryable": err.retryable,
             }
         });
-        println!("{value}");
+        print_line(&value.to_string());
     } else {
         let on = stderr_color();
         eprintln!("{} {}", paint("error:", Style::Red, on), err.message);
@@ -340,7 +347,7 @@ pub fn failed(err: &AppError, json: bool) -> i32 {
 
 pub fn json_out(value: &serde_json::Value) {
     PRINTED_JSON.with(|flag| flag.set(true));
-    println!("{value}");
+    print_line(&value.to_string());
 }
 
 /// The state word a session gets in the brief: `ended`, `INTERRUPTED`, `active`.
