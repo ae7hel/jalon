@@ -51,6 +51,26 @@ fn p3_end_requires_a_choice_then_kills_or_detaches() {
 }
 
 #[test]
+fn p2_process_events_are_edited_and_name_the_properties() {
+    let p = Project::new("p2-events");
+    p.init();
+    p.start();
+    let out = p.ok(&["run", "--detach", "--", "sleep", "30"]);
+    let id = common::id_from("started", &out);
+    wait_for_pid(&p);
+    p.ok(&["end", "--detach"]);
+    let log = p.ok(&["log", "--limit", "20"]);
+    // SPEC 4.6: `pid` and `detached` are properties, not states.
+    assert!(
+        log.contains(&format!("edited {id} pid, proc_start, boot_time")),
+        "{log}"
+    );
+    assert!(log.contains(&format!("edited {id} detached")), "{log}");
+    assert!(!log.contains(&format!("status {id} detached")), "{log}");
+    assert!(!log.contains(&format!("status {id} pid")), "{log}");
+}
+
+#[test]
 fn p3_end_kill_ends_every_process_of_the_session() {
     let p = Project::new("p3b");
     p.init();

@@ -6,7 +6,7 @@ use crate::model::rules::{
     unblock_count,
 };
 use crate::model::{DecisionRec, ProcessRec, SessionRec, Snapshot, TaskRec};
-use crate::output::{age, brief_line, clock};
+use crate::output::{self, age, brief_line, clock};
 use crate::store::Store;
 
 #[derive(Debug, Clone, Copy)]
@@ -275,7 +275,7 @@ pub fn build(
 
 fn marker(mark: &Option<String>) -> String {
     match mark {
-        Some(id) => format!(" [doubtful: rests on {id}]"),
+        Some(id) => format!(" {}", output::marker(&format!("[doubtful: rests on {id}]"))),
         None => String::new(),
     }
 }
@@ -292,20 +292,29 @@ fn process_line(state: &str, p: &ProcessRec, owner: &Option<String>) -> String {
                 figures.push_str(&format!(" {cpu} s CPU"));
             }
             format!(
-                "{} ORPHAN pid {} \"{}\"{} -> jalon kill {} | jalon adopt {}",
-                p.id, p.pid, p.command, figures, p.id, p.id
+                "{} {} pid {} \"{}\"{} -> jalon kill {} | jalon adopt {}",
+                output::id(&p.id),
+                output::process_state("ORPHAN"),
+                p.pid,
+                p.command,
+                figures,
+                p.id,
+                p.id
             )
         }
         "lost" => format!(
-            "{} LOST pid {} \"{}\" no exit record",
-            p.id, p.pid, p.command
+            "{} {} pid {} \"{}\" no exit record",
+            output::id(&p.id),
+            output::process_state("LOST"),
+            p.pid,
+            p.command
         ),
         _ => format!(
             "{} running pid {} \"{}\" session {}",
-            p.id,
+            output::id(&p.id),
             p.pid,
             p.command,
-            owner.clone().unwrap_or_default()
+            output::id(&owner.clone().unwrap_or_default())
         ),
     }
 }
@@ -324,12 +333,12 @@ pub fn render_text(brief: &Brief, caps: Caps) -> Rendered {
             "SESSION",
             &format!(
                 "previous {} {} {}/{}, last active {} ({})",
-                s.id,
+                output::id(&s.id),
                 state,
                 s.model,
                 s.agent,
                 clock(s.last_activity),
-                age(s.last_activity, crate::output::now_ms())
+                output::age_text(&age(s.last_activity, crate::output::now_ms()))
             ),
         )),
         None => lines.push(brief_line("SESSION", "previous none")),
@@ -357,9 +366,9 @@ pub fn render_text(brief: &Brief, caps: Caps) -> Rendered {
         lines.push(brief_line(
             "DOING",
             &format!(
-                "{} P{} {}{}{}",
-                t.id,
-                t.priority,
+                "{} {} {}{}{}",
+                output::id(&t.id),
+                output::priority(t.priority),
                 t.title,
                 note,
                 marker(mark)
@@ -377,16 +386,16 @@ pub fn render_text(brief: &Brief, caps: Caps) -> Rendered {
     let shown = brief.ready.len().min(caps.ready);
     for (t, count, mark) in brief.ready.iter().take(shown) {
         let unblocks = if *count > 0 {
-            format!(" (unblocks {count})")
+            format!(" {}", output::unblocks(*count))
         } else {
             String::new()
         };
         lines.push(brief_line(
             "READY",
             &format!(
-                "{} P{} {}{}{}",
-                t.id,
-                t.priority,
+                "{} {} {}{}{}",
+                output::id(&t.id),
+                output::priority(t.priority),
                 t.title,
                 unblocks,
                 marker(mark)
@@ -406,11 +415,15 @@ pub fn render_text(brief: &Brief, caps: Caps) -> Rendered {
         lines.push(brief_line(
             "BLOCKED",
             &format!(
-                "{} P{} {} | waits for {}",
-                t.id,
-                t.priority,
+                "{} {} {} | waits for {}",
+                output::id(&t.id),
+                output::priority(t.priority),
                 t.title,
-                waits.join(", ")
+                waits
+                    .iter()
+                    .map(|wait| output::id(wait))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ),
         ));
     }
@@ -431,7 +444,13 @@ pub fn render_text(brief: &Brief, caps: Caps) -> Rendered {
         };
         lines.push(brief_line(
             "DECIDED",
-            &format!("{} {}{}{}", d.id, d.title, reason, marker(mark)),
+            &format!(
+                "{} {}{}{}",
+                output::id(&d.id),
+                d.title,
+                reason,
+                marker(mark)
+            ),
         ));
     }
     if brief.decided.len() > shown {
@@ -446,7 +465,7 @@ pub fn render_text(brief: &Brief, caps: Caps) -> Rendered {
     for (d, mark) in brief.open.iter().take(shown) {
         lines.push(brief_line(
             "OPEN",
-            &format!("{} {}{}", d.id, d.title, marker(mark)),
+            &format!("{} {}{}", output::id(&d.id), d.title, marker(mark)),
         ));
     }
     if brief.open.len() > shown {
@@ -466,7 +485,13 @@ pub fn render_text(brief: &Brief, caps: Caps) -> Rendered {
         };
         lines.push(brief_line(
             "REJECTED",
-            &format!("{} {}{}{}", d.id, d.title, reason, marker(mark)),
+            &format!(
+                "{} {}{}{}",
+                output::id(&d.id),
+                d.title,
+                reason,
+                marker(mark)
+            ),
         ));
     }
     if brief.rejected.len() > shown {

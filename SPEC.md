@@ -69,7 +69,7 @@ Jalon embeds the Relate graph database as a library, the Rust crate `relate`, li
 - never uses `relate serve`, Bolt, HTTP or MCP, and opens no network connection;
 - reads and writes the store only through the Relate library interface, in Cypher, with every value passed as a bound parameter.
 
-The store is a standard Relate single-file store. It can be inspected with Relate's own tools while no `jalon` command is running.
+The store is the standard Relate single-file format. A Relate build of the same version (1.6) opens it read-only, without `jalon`, while no `jalon` command is running; `jalon` itself only opens it through the library, and writes no other file for the graph.
 
 ### 3.2 Executable and platform
 
@@ -246,7 +246,7 @@ Every command that changes the graph writes its events in the same transaction. 
 | `adopted` | An orphan process is adopted | The adopting session id |
 | `migrated` | A schema migration runs | `from -> to` |
 
-The `session` of an event written by reconciliation, by a migration or by `export` is `system`.
+The `session` of an event written by reconciliation, by a migration, by `export` or by the `run` supervisor recording the start or the end of its process is `system`. The `pid` and `detached` properties have no state transition, so their change is an `edited` event naming them.
 
 ### 4.7 Graph mapping
 
@@ -365,6 +365,8 @@ A command that writes needs a session. The tool resolves it in this order:
 
 When no session resolves, the command fails with the instruction to run `jalon start`. When several sessions are `active` and none is named, the command fails and lists them with their ids and models.
 
+A session named by `--session` or `JALON_SESSION` is accepted whatever its state, including `ended` and `interrupted`: the tool then applies the rule of the command to that session. An `interrupted` session is still `active` in the store, so a command that writes with it resumes it, its `last_activity` being refreshed; `jalon end` closes it.
+
 These commands need no session: `init`, `start`, `brief`, `list`, `show`, `impact`, `log`, `file`, `info`, `doctor`, `export`, `restore`, `reconcile`. Every other command needs one.
 
 ### 6.3 Previous session
@@ -455,28 +457,28 @@ Sections appear in this order. A section with no item is not printed, except `SE
 Each line is a label padded to 8 characters, two spaces, then the content. Reference output:
 
 ```text
-SESSION  previous s-91ab INTERRUPTED opus/claude-code, last active 14:30Z (12m ago)
-PROCESS  p-22c1 ORPHAN pid 4821 "npm test --watch" 310 MB 42 s CPU -> jalon kill p-22c1 | jalon adopt p-22c1
-PROCESS  p-7d0e LOST pid 4790 "vite dev" no exit record
-PROCESS  p-31aa running pid 5120 "cargo watch" session s-4c10
-DOING    t-4f2a P1 Add JWT refresh | note: token store done, wiring middleware
-READY    t-81be P1 Write refresh tests (unblocks 3)
-READY    t-0f13 P2 Rotate the signing key (unblocks 2)
-READY    t-77c2 P2 Add the logout route (unblocks 1)
-READY    t-0c9d P2 Update README
-READY    t-2a90 P3 Rename the auth package
+SESSION   previous s-91ab INTERRUPTED opus/claude-code, last active 14:30Z (12m ago)
+PROCESS   p-22c1 ORPHAN pid 4821 "npm test --watch" 310 MB 42 s CPU -> jalon kill p-22c1 | jalon adopt p-22c1
+PROCESS   p-7d0e LOST pid 4790 "vite dev" no exit record
+PROCESS   p-31aa running pid 5120 "cargo watch" session s-4c10
+DOING     t-4f2a P1 Add JWT refresh | note: token store done, wiring middleware
+READY     t-81be P1 Write refresh tests (unblocks 3)
+READY     t-0f13 P2 Rotate the signing key (unblocks 2)
+READY     t-77c2 P2 Add the logout route (unblocks 1)
+READY     t-0c9d P2 Update README
+READY     t-2a90 P3 Rename the auth package
 +2 more READY: jalon list --ready
-BLOCKED  t-5e77 P2 Deploy to staging | waits for t-4f2a
-DECIDED  d-91c0 Use SQLite, not Postgres | reason: one writer is enough
-OPEN     d-3a18 Cookie or header for the token?
-REJECTED d-6b02 In-memory sessions | reason: lost on restart
-FILES    src/auth/refresh.ts, src/middleware.ts
+BLOCKED   t-5e77 P2 Deploy to staging | waits for t-4f2a
+DECIDED   d-91c0 Use SQLite, not Postgres | reason: one writer is enough
+OPEN      d-3a18 Cookie or header for the token?
+REJECTED  d-6b02 In-memory sessions | reason: lost on restart
+FILES     src/auth/refresh.ts, src/middleware.ts
 ```
 
 Rules of the format:
 
-- A previous session has the state `ended`, `INTERRUPTED` or `active`. With no previous session the line is `SESSION  previous none`.
-- A task or decision that is `doubtful` ends with `[doubtful: rests on <id>]`, naming one rejected or superseded decision it rests on.
+- A previous session has the state `ended`, `INTERRUPTED` or `active`. With no previous session the line is `SESSION   previous none`.
+- A task or decision that is `doubtful` ends with `[doubtful: rests on <id>]`, naming one rejected or superseded decision it rests on. That decision can be one the brief does not list, when it is superseded; `jalon show <id>` reads it. When several decisions qualify, a rejected one is named first.
 - A task with a cancelled dependency ends with `[dep cancelled <id>]`.
 - Resource figures of an orphan are left out when they cannot be read.
 - `jalon start` prints, before the brief, one line: `START    <session id> model <model> agent <agent>`.
@@ -506,12 +508,12 @@ The interface is the `jalon` command line: `jalon <command> [arguments] [options
 | Item | Rule |
 | --- | --- |
 | Options for every command | `--store PATH` (section 3.5), `--json`, `--help`, `--version` |
-| Options of one command | Exactly the options of its row in sections 9.4 to 9.11. `--json` is global (section 9.11) |
+| Options of one command | Exactly the options of its row in sections 9.4 to 9.11. `--json` belongs to the first row of this table and is accepted before or after the command name |
 | Session option | Every command that needs a session (section 6.2) accepts `--session ID`; `list` and `log` also accept it, as a filter |
 | Ids | Comma-separated lists of ids have no spaces: `t-4f2a,t-81be` |
-| Free text | Titles, bodies, reasons and notes are single arguments, quoted by the shell |
+| Free text | Titles, bodies, reasons and notes are single arguments, quoted by the shell, and contain no control character; a value that carries one is refused with `invalid_value` |
 | Paths | `--files` takes comma-separated paths, normalized as in section 4.4 |
-| Output | Compact plain text, no colors, no progress output. With `--json`, one JSON object, or one array for lists, whose field names are the property names of section 4.3 |
+| Output | Compact plain text, no progress output. Human-readable text is colored only when the stream is a terminal, `NO_COLOR` is not set and `--json` is not used; the palette and its rules are section 9.12, and the color changes no word, no line and no cap. With `--json`, one JSON object, or one array for lists, whose field names are the property names of section 4.3 |
 | Confirmation | A command that changes the graph prints one line, `ok: <verb> <ids>`, for example `ok: added t-4f2a`. With `--json` it prints `{"ok":true,"action":"<verb>","ids":"<ids>"}` instead |
 | `WHEN` values | A duration (`30m`, `2h`, `7d`), a UTC date (`2025-01-31`) or a UTC timestamp (`2025-01-31T14:30:00Z`) |
 | Help | `jalon --help`, `jalon help [COMMAND...]` and `jalon <command> --help` print the synopsis and every option of the command |
@@ -642,7 +644,31 @@ These commands need no store and change no graph.
 | `jalon completions SHELL` | `--json` | Prints the completion script of `bash`, `zsh` or `fish` on standard output. Any other shell is refused with `invalid_value`. The script lists every command and every option of this specification. |
 | `jalon update` | `--check`, `--json` | Downloads the official `install.sh` with `curl` and runs it with `--update`, so the script verifies the checksum and installs the newer release. `--check` only reads the latest release tag and reports whether it is newer; it changes nothing. The executable links no HTTP client. |
 
-`install.sh` at the root of the repository installs a release without Rust: `sh install.sh [--version TAG] [--install-dir DIR] [--no-completion] [--update]`. It reads `uname` to choose the asset of the platform, downloads `jalon-<target>` and `jalon-<target>.sha256` from the release, refuses a checksum mismatch, installs the executable into `~/.local/bin` or `--install-dir`, and adds one completion block to the profile of `bash` or `zsh`, or the completion file of `fish`. Running it twice leaves one block. Environment variables: `JALON_REPO`, `JALON_INSTALL_DIR`, `JALON_DOWNLOAD_BASE`, `JALON_LATEST_URL`, `JALON_SHELL`, `JALON_RC_FILE`, `JALON_TARGET`.
+`install.sh` at the root of the repository installs a release without Rust: `sh install.sh [--version TAG] [--install-dir DIR] [--no-completion] [--update]`. It reads `uname` to choose the asset of the platform, downloads `jalon-<target>` and `jalon-<target>.sha256` from the release, refuses a checksum mismatch, installs the executable into `~/.local/bin` or `--install-dir`, and adds one completion block to the profile of `bash` or `zsh`, or the completion file of `fish`. Running it twice leaves one block.
+
+The same script serves the local loop and the end of an installation. `--local` builds the clone with `cargo build --release` and installs that build without network or checksum; `--local --no-build` installs `target/release/jalon` as it is, which is the fast loop while developing. `--uninstall` removes the executable of `--install-dir` and the completion block and files of `bash`, `zsh` and `fish`, and touches no store. Environment variables: `JALON_REPO`, `JALON_INSTALL_DIR`, `JALON_SOURCE_DIR`, `JALON_DOWNLOAD_BASE`, `JALON_LATEST_URL`, `JALON_SHELL`, `JALON_RC_FILE`, `JALON_TARGET`.
+
+### 9.12 Colors
+
+Text output meant for a human reader is colored. The color is a style only: the same lines, the same words, the same columns and the same caps as the plain form. Columns are padded before the color is applied, so the alignment never depends on the presence of color. JSON, the files Jalon writes (process logs, `export`, backups) and the errors printed as JSON stay plain.
+
+Color is on only when all three hold: the stream is a terminal (standard output for the normal text, standard error for the `error:` and `fix:` lines, tested separately), `NO_COLOR` is not set, and `--json` is not used. There is no option, no variable of Jalon's own and no configuration file to change this. All the color codes live in `src/output.rs`.
+
+| Element | Style |
+| --- | --- |
+| Brief labels | Bold, one color per section: `SESSION` blue, `PROCESS` magenta, `DOING` green, `READY` cyan, `BLOCKED` yellow, `DECIDED` blue, `OPEN` cyan, `REJECTED` red, `FILES` white, `START` green |
+| `ORPHAN` | Bold red |
+| `LOST` | Red |
+| `[doubtful: ...]`, `[dep cancelled ...]` | Yellow |
+| `P1` | Red; `P3` dim; `P2` unstyled |
+| Ids of the form `<prefix>-<chars>` | Cyan |
+| Relative ages | Dim |
+| `unblocks N` | Green |
+| Event kind in `log` | `created` green, `status` cyan, `edited` yellow, `archived` dim |
+| Session `system` | Dim |
+| `ok:` | Green |
+| `error:` | Red |
+| `fix:` | Yellow |
 
 ## 10. Agent contract
 
@@ -653,7 +679,7 @@ An agent uses Jalon correctly when it follows ten rules. `jalon init --agent-fil
 | # | Rule | Reason |
 | --- | --- | --- |
 | 1 | Run `jalon start` before any other action and read the brief | The brief replaces transcript replay |
-| 2 | Write only at milestones: beginning a task, finishing a task, making a decision, rejecting an approach, launching a process | Every write costs tokens; milestones keep the trace useful |
+| 2 | Write only at milestones: beginning a task (`add`, then `take`), finishing a task, making a decision, rejecting an approach, launching a process | Every write costs tokens; milestones keep the trace useful; `take` is what puts the task in `DOING` |
 | 3 | Prefer combined forms: `done --next`, `supersede`, `add` with relationships and `--files` | Fewer calls, fewer forgotten links |
 | 4 | Start every long-running command with `jalon run` | The wrapper is what makes processes trackable |
 | 5 | Never contradict a decision listed as `DECIDED`; replace it with `supersede` and a reason | Keeps the decisions in force consistent |
@@ -674,7 +700,7 @@ An agent uses Jalon correctly when it follows ten rules. `jalon init --agent-fil
 This project keeps its working state in a local graph. Use the `jalon` command.
 
 1. Before anything else, run `jalon start --model <your model> --agent <your agent name>` and read the brief. Do not ask the user what was going on: the brief says.
-2. Record only milestones: beginning a task, finishing a task, a decision, a rejected approach, a launched process. Every write costs tokens.
+2. Record only milestones: beginning a task (`jalon add task ...`, then `jalon take <id>`), finishing a task, a decision, a rejected approach, a launched process. Every write costs tokens.
 3. Prefer the combined forms: `jalon done <id> --note "..." --next <id>`, `jalon supersede`, and `jalon add` with `--depends-on` or `--files`.
 4. Start every long-running command with `jalon run --task <id> -- <command>`. Never start background processes directly.
 5. Never contradict a decision listed as DECIDED. To change it: `jalon supersede <id> "<new title>" --reason "..."`.
@@ -722,6 +748,7 @@ A build conforms to this specification when every criterion below holds on each 
 | B2 | Brief | The brief lists a `doubtful` task or decision with its marker after a decision it rests on is rejected or superseded |
 | O1 | Output | Every error prints `error:` and `fix:` lines; an unknown id lists the closest ids |
 | O2 | Output | Every command that accepts `--json` prints valid JSON, and every exit code is the one of section 9.2 |
+| O3 | Output | In a pipe, with `--json`, or with `NO_COLOR` set, the text output of `brief`, `log`, `list`, `show` and the errors contains no escape byte (`0x1b`); on a terminal only the style changes, never a word, a line or a cap |
 
 ## 12. Implementation requirements
 
@@ -733,7 +760,7 @@ A build conforms to this specification when every criterion below holds on each 
 | Queries | Cypher, with every value passed as a bound parameter. No value is ever concatenated into query text |
 | Dependencies | `relate`, `clap` (command-line parsing and `--help`), `serde_json` (JSON output), `rand` (ids), `libc` (locking, sessions, process groups, signals) and `sysinfo` (process existence, start time, memory, CPU time and machine boot time). No other dependency |
 | Execution model | Synchronous code. No async runtime and no network library: `jalon update` runs the system `curl` on the official install script, and nothing else reaches the network |
-| Installation | `install.sh` downloads the release asset of the platform, verifies its sha256 checksum and installs it, with the shell completion |
+| Installation | `install.sh` downloads the release asset of the platform, verifies its sha256 checksum and installs it, with the shell completion; `--local` installs the build of a clone instead, and `--uninstall` removes both |
 | Crate and executable | Both named `jalon`. Each target is built with `cargo build --release` on a machine of that target, without cross-compilation |
 | Tests | Every criterion of section 11 is an automated integration test run by `cargo test` on each target |
 | License | MIT |

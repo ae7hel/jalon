@@ -71,3 +71,66 @@ fn o2_json_commands_print_json_and_exit_codes_match() {
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stdout).contains("\"retryable\":false"));
 }
+
+#[test]
+fn o3_piped_text_has_no_escape_byte() {
+    let p = Project::new("o3");
+    p.init();
+    p.start();
+    let a = p.task("Plain task");
+    p.ok(&["log"]);
+    let outputs = [
+        ("brief", p.ok(&["brief"])),
+        ("log", p.ok(&["log"])),
+        ("list", p.ok(&["list"])),
+        ("show", p.ok(&["show", &a])),
+    ];
+    for (name, text) in outputs {
+        assert!(
+            !text.as_bytes().contains(&0x1b),
+            "{name} wrote an escape byte into a pipe: {text:?}"
+        );
+    }
+    let out = p.fail(&["show", "t-zzzz"]);
+    assert!(
+        !out.stdout.contains(&0x1b) && !out.stderr.contains(&0x1b),
+        "an error wrote an escape byte into a pipe"
+    );
+}
+
+#[test]
+fn o3_no_color_keeps_the_text_plain() {
+    let p = Project::new("o3-nocolor");
+    p.init();
+    p.start();
+    p.task("Plain task");
+    let out = p.output_with_env(&["brief"], &[("NO_COLOR", "1")]);
+    assert!(out.status.success());
+    assert!(!out.stdout.contains(&0x1b));
+    let out = p.output_with_env(&["list"], &[("NO_COLOR", "1")]);
+    assert!(out.status.success());
+    assert!(!out.stdout.contains(&0x1b));
+}
+
+#[test]
+fn o3_json_is_never_colored() {
+    let p = Project::new("o3-json");
+    p.init();
+    p.start();
+    let a = p.task("Plain task");
+    for args in [
+        vec!["brief", "--json"],
+        vec!["log", "--json"],
+        vec!["list", "--json"],
+        vec!["show", &a, "--json"],
+    ] {
+        let out = p.ok(&args);
+        assert!(
+            !out.contains('\u{1b}'),
+            "jalon {args:?} colored its JSON: {out:?}"
+        );
+    }
+    let out = p.output(&["show", "t-zzzz", "--json"]);
+    assert!(!String::from_utf8_lossy(&out.stdout).contains('\u{1b}'));
+    assert!(!String::from_utf8_lossy(&out.stderr).contains('\u{1b}'));
+}

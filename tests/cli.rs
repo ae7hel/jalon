@@ -240,6 +240,30 @@ fn the_bash_completion_script_is_valid_and_completes() {
 }
 
 #[test]
+fn end_closes_an_interrupted_session() {
+    let p = Project::new("cli-end-interrupted");
+    p.init();
+    let started = p.start();
+    let session = session_from(&started);
+    // A negative stale limit makes the session interrupted at once (SPEC 5.2), while it
+    // stays `active` in the store; naming it is accepted (SPEC 6.2).
+    let ended = p.output_with_env(
+        &["end", "--session", &session],
+        &[("JALON_STALE_MINUTES", "-1")],
+    );
+    assert!(
+        ended.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ended.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&ended.stdout);
+    assert!(stdout.contains(&format!("ok: ended {session}")), "{stdout}");
+    let again = p.fail(&["end", "--session", &session]);
+    let stderr = String::from_utf8_lossy(&again.stderr);
+    assert!(stderr.contains("already ended"), "{stderr}");
+}
+
+#[test]
 fn a_second_init_is_idempotent() {
     let p = Project::new("cli-init-twice");
     p.init();

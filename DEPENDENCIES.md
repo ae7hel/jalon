@@ -48,7 +48,7 @@ These were considered and are not used. A proposal to add one of them again must
 | `uuid` | Ids are short on purpose (SPEC 4.2) and come from `rand` |
 | `nix`, `fs2`, `fd-lock` | `libc` already covers locking, sessions, process groups and signals, in two files |
 | `tempfile`, `assert_cmd`, `predicates` | There are no dev-dependencies. Tests use the standard library and the built executable |
-| `colored`, `indicatif`, `console` | Output has no color and no progress display (SPEC 9.1) |
+| `colored`, `indicatif`, `console` | The few escape sequences of SPEC 9.12 are written by hand in `src/output.rs`; a crate would add weight for them, and output has no progress display |
 | `serde` with derive | `serde_json` is enough for the values Jalon prints; structs are built by hand |
 
 ## 5. Proposals

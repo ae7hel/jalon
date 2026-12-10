@@ -83,6 +83,87 @@ fn file_url(path: &Path) -> String {
 }
 
 #[test]
+fn install_sh_local_uses_the_clone_and_uninstall_removes_it() {
+    let p = Project::new("install-local");
+    let source = p.dir.join("source");
+    let bin = p.dir.join("bin");
+    let rc = p.dir.join("bashrc");
+    fs::create_dir_all(source.join("target/release")).expect("source tree");
+    fs::write(source.join("Cargo.toml"), "[package]\nname = \"jalon\"\n").expect("manifest");
+    let built = source.join("target/release/jalon");
+    fs::write(
+        &built,
+        "#!/bin/sh\nif [ \"${1:-}\" = \"--version\" ]; then echo 'jalon 0.1.0-local'; fi\nexit 0\n",
+    )
+    .expect("fake build");
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&built, fs::Permissions::from_mode(0o755)).expect("chmod");
+    }
+    fs::write(&rc, "# my bashrc\n").expect("rc");
+
+    let run = |args: &[&str]| {
+        Command::new("sh")
+            .arg(install_script())
+            .args(args)
+            .args(["--install-dir", bin.to_str().expect("path")])
+            .env("JALON_SOURCE_DIR", &source)
+            .env("JALON_LATEST_URL", "file:///nonexistent/latest.json")
+            .env("JALON_DOWNLOAD_BASE", "file:///nonexistent")
+            .env("JALON_SHELL", "bash")
+            .env("JALON_RC_FILE", &rc)
+            .env("HOME", p.dir.join("home"))
+            .output()
+            .expect("run install.sh")
+    };
+
+    // --no-build needs --local.
+    let alone = run(&["--no-build"]);
+    assert_eq!(alone.status.code(), Some(2));
+
+    // The local build installs with no network at all.
+    let install = run(&["--local", "--no-build"]);
+    assert!(
+        install.status.success(),
+        "stdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&install.stdout),
+        String::from_utf8_lossy(&install.stderr)
+    );
+    let installed = bin.join("jalon");
+    assert!(installed.exists(), "no executable installed");
+    assert!(
+        String::from_utf8_lossy(&install.stdout).contains("jalon 0.1.0-local"),
+        "{}",
+        String::from_utf8_lossy(&install.stdout)
+    );
+
+    // The completion landed in the profile, once.
+    let text = fs::read_to_string(&rc).expect("rc");
+    assert_eq!(text.matches("# >>> jalon completion >>>").count(), 1);
+
+    // The uninstall removes the executable and the block, and keeps the profile.
+    let uninstall = run(&["--uninstall"]);
+    assert!(
+        uninstall.status.success(),
+        "{}",
+        String::from_utf8_lossy(&uninstall.stderr)
+    );
+    assert!(!installed.exists(), "the executable was not removed");
+    let text = fs::read_to_string(&rc).expect("rc");
+    assert!(!text.contains("# >>> jalon completion >>>"), "{text}");
+    assert!(
+        text.contains("# my bashrc"),
+        "the profile was truncated:\n{text}"
+    );
+    assert!(String::from_utf8_lossy(&uninstall.stdout).contains("uninstalled"));
+
+    // A second uninstall is harmless.
+    let again = run(&["--uninstall"]);
+    assert!(again.status.success());
+    assert!(String::from_utf8_lossy(&again.stdout).contains("nothing installed"));
+}
+
+#[test]
 fn install_sh_downloads_verifies_and_installs() {
     if !curl_available() {
         eprintln!("curl is not installed: install.sh cannot be tested here");
