@@ -37,7 +37,7 @@ jalon --version
 
 ### Build it on your own machine
 
-The only requirement is Rust 1.99 or newer (the minimum of `relate` 1.6), a C library and `curl` for the installer. On Arch Linux:
+Rust is not needed to use Jalon: the release assets above are prebuilt. Build only to modify the code, or on a platform without a release asset. The only requirements are Rust 1.99 or newer (the minimum of `relate` 1.6), a C library and `curl` for the installer. On Arch Linux:
 
 ```bash
 sudo pacman -S --needed base-devel curl

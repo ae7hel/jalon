@@ -69,7 +69,7 @@ Jalon embeds the Relate graph database as a library, the Rust crate `relate`, li
 - never uses `relate serve`, Bolt, HTTP or MCP, and opens no network connection;
 - reads and writes the store only through the Relate library interface, in Cypher, with every value passed as a bound parameter.
 
-The store is a standard Relate single-file store. It can be inspected with Relate's own tools while no `jalon` command is running.
+The store is the standard Relate single-file format. A Relate build of the same version (1.6) opens it read-only, without `jalon`, while no `jalon` command is running; `jalon` itself only opens it through the library, and writes no other file for the graph.
 
 ### 3.2 Executable and platform
 
@@ -365,6 +365,8 @@ A command that writes needs a session. The tool resolves it in this order:
 
 When no session resolves, the command fails with the instruction to run `jalon start`. When several sessions are `active` and none is named, the command fails and lists them with their ids and models.
 
+A session named by `--session` or `JALON_SESSION` is accepted whatever its state, including `ended` and `interrupted`: the tool then applies the rule of the command to that session. An `interrupted` session is still `active` in the store, so a command that writes with it resumes it, its `last_activity` being refreshed; `jalon end` closes it.
+
 These commands need no session: `init`, `start`, `brief`, `list`, `show`, `impact`, `log`, `file`, `info`, `doctor`, `export`, `restore`, `reconcile`. Every other command needs one.
 
 ### 6.3 Previous session
@@ -506,7 +508,7 @@ The interface is the `jalon` command line: `jalon <command> [arguments] [options
 | Item | Rule |
 | --- | --- |
 | Options for every command | `--store PATH` (section 3.5), `--json`, `--help`, `--version` |
-| Options of one command | Exactly the options of its row in sections 9.4 to 9.11. `--json` is global (section 9.11) |
+| Options of one command | Exactly the options of its row in sections 9.4 to 9.11. `--json` belongs to the first row of this table and is accepted before or after the command name |
 | Session option | Every command that needs a session (section 6.2) accepts `--session ID`; `list` and `log` also accept it, as a filter |
 | Ids | Comma-separated lists of ids have no spaces: `t-4f2a,t-81be` |
 | Free text | Titles, bodies, reasons and notes are single arguments, quoted by the shell |
