@@ -21,14 +21,16 @@ pub fn show(ctx: &mut Ctx, id: &str) -> Result<(), AppError> {
         let mut lines: Vec<String> = Vec::new();
         for (kind, target) in outgoing(&ctx.snap, id) {
             lines.push(format!(
-                "{kind} -> {target}{}",
+                "{kind} -> {}{}",
+                output::id(&target),
                 title_of(&ctx.snap, &target)
             ));
             rels.push(serde_json::json!({"direction": "out", "type": kind, "node": target}));
         }
         for (kind, source) in incoming(&ctx.snap, id) {
             lines.push(format!(
-                "<- {kind} {source}{}",
+                "<- {kind} {}{}",
+                output::id(&source),
                 title_of(&ctx.snap, &source)
             ));
             rels.push(serde_json::json!({"direction": "in", "type": kind, "node": source}));
@@ -53,7 +55,7 @@ pub fn show(ctx: &mut Ctx, id: &str) -> Result<(), AppError> {
             }));
             return Ok(());
         }
-        output::out(&format!("id        {}", t.id));
+        output::out(&format!("id        {}", output::id(&t.id)));
         output::out("type      task");
         output::out(&format!("title     {}", t.title));
         if !t.body.is_empty() {
@@ -66,18 +68,18 @@ pub fn show(ctx: &mut Ctx, id: &str) -> Result<(), AppError> {
             output::out(&format!("note      {}", t.progress_note));
         }
         if !t.claimed_by.is_empty() {
-            output::out(&format!("claimed   {}", t.claimed_by));
+            output::out(&format!("claimed   {}", output::id(&t.claimed_by)));
         }
         if t.archived {
             output::out("archived  yes");
         }
         if let Some(d) = doubtful {
-            output::out(&format!("doubtful  rests on {d}"));
+            output::out(&format!("doubtful  rests on {}", output::id(&d)));
         }
         output::out(&format!(
             "created   {} ({})",
             date(t.created_at),
-            age(t.created_at, ctx.now)
+            output::age_text(&age(t.created_at, ctx.now))
         ));
         for line in lines {
             output::out(&line);
@@ -134,7 +136,7 @@ pub fn show(ctx: &mut Ctx, id: &str) -> Result<(), AppError> {
             }));
             return Ok(());
         }
-        output::out(&format!("id        {}", d.id));
+        output::out(&format!("id        {}", output::id(&d.id)));
         output::out("type      decision");
         output::out(&format!("title     {}", d.title));
         if !d.body.is_empty() {
@@ -149,7 +151,7 @@ pub fn show(ctx: &mut Ctx, id: &str) -> Result<(), AppError> {
             output::out("archived  yes");
         }
         if let Some(m) = doubtful {
-            output::out(&format!("doubtful  rests on {m}"));
+            output::out(&format!("doubtful  rests on {}", output::id(&m)));
         }
         for line in lines {
             output::out(&line);
@@ -179,7 +181,7 @@ pub fn show(ctx: &mut Ctx, id: &str) -> Result<(), AppError> {
             }));
             return Ok(());
         }
-        output::out(&format!("id        {}", p.id));
+        output::out(&format!("id        {}", output::id(&p.id)));
         output::out("type      process");
         output::out(&format!("command   {}", p.command));
         output::out(&format!("status    {}", p.status));
@@ -204,7 +206,7 @@ pub fn show(ctx: &mut Ctx, id: &str) -> Result<(), AppError> {
             }));
             return Ok(());
         }
-        output::out(&format!("id        {}", s.id));
+        output::out(&format!("id        {}", output::id(&s.id)));
         output::out("type      session");
         output::out(&format!("model     {}", s.model));
         output::out(&format!("agent     {}", s.agent));
@@ -213,7 +215,7 @@ pub fn show(ctx: &mut Ctx, id: &str) -> Result<(), AppError> {
         output::out(&format!(
             "active    {} ({})",
             clock(s.last_activity),
-            age(s.last_activity, ctx.now)
+            output::age_text(&age(s.last_activity, ctx.now))
         ));
         return Ok(());
     }
@@ -252,20 +254,31 @@ fn title_of(snap: &model::Snapshot, id: &str) -> String {
 
 fn task_line(snap: &model::Snapshot, t: &TaskRec) -> String {
     format!(
-        "{} {} P{} {}",
-        t.id,
+        "{} {} {} {}",
+        output::id(&t.id),
         task_state(snap, t),
-        t.priority,
+        output::priority(t.priority),
         t.title
     )
 }
 
 fn decision_line(snap: &model::Snapshot, d: &DecisionRec) -> String {
-    format!("{} {} {}", d.id, decision_state(snap, d), d.title)
+    format!(
+        "{} {} {}",
+        output::id(&d.id),
+        decision_state(snap, d),
+        d.title
+    )
 }
 
 fn process_line(p: &ProcessRec) -> String {
-    format!("{} {} pid {} \"{}\"", p.id, p.status, p.pid, p.command)
+    format!(
+        "{} {} pid {} \"{}\"",
+        output::id(&p.id),
+        p.status,
+        p.pid,
+        p.command
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -421,11 +434,11 @@ pub fn list(
                 }
                 lines.push(format!(
                     "{} {} {}/{} {}",
-                    s.id,
+                    output::id(&s.id),
                     s.status,
                     s.model,
                     s.agent,
-                    age(s.last_activity, ctx.now)
+                    output::age_text(&age(s.last_activity, ctx.now))
                 ));
                 values.push(serde_json::json!({
                     "id": s.id, "type": "session", "model": s.model, "agent": s.agent,
@@ -478,9 +491,14 @@ pub fn impact(ctx: &mut Ctx, id: &str) -> Result<(), AppError> {
     }
     for (depth, node) in &results {
         let head = if let Some(t) = ctx.snap.task(node) {
-            format!("{} P{} {}", t.id, t.priority, t.title)
+            format!(
+                "{} {} {}",
+                output::id(&t.id),
+                output::priority(t.priority),
+                t.title
+            )
         } else if let Some(d) = ctx.snap.decision(node) {
-            format!("{} {}", d.id, d.title)
+            format!("{} {}", output::id(&d.id), d.title)
         } else {
             node.clone()
         };
@@ -539,9 +557,9 @@ pub fn log(
             "{} {} {} {} {} {}",
             date(e.at),
             clock(e.at),
-            e.session,
-            e.kind,
-            e.target,
+            output::log_session(&e.session),
+            output::log_kind(&e.kind),
+            output::log_target(&e.target),
             e.detail
         ));
     }

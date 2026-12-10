@@ -474,14 +474,29 @@ pub fn id_list(value: &str) -> Vec<String> {
         .collect()
 }
 
+/// Free text of SPEC 4.3 carries no control character, so no value can bring an
+/// escape sequence into the output (SPEC 9.1, 9.12).
+pub fn has_control(text: &str) -> bool {
+    text.chars().any(char::is_control)
+}
+
 pub fn validate_title(title: &str) -> Result<String, AppError> {
     let title = title.trim();
-    if title.is_empty() || title.chars().count() > 120 || title.contains('\n') {
+    if title.is_empty() || title.chars().count() > 120 || has_control(title) {
         return Err(AppError::invalid_value(
-            "a title is one line of 1 to 120 characters".to_string(),
+            "a title is one line of 1 to 120 characters, with no control character".to_string(),
         ));
     }
     Ok(title.to_string())
+}
+
+pub fn validate_body(body: &str) -> Result<(), AppError> {
+    if has_control(body) {
+        return Err(AppError::invalid_value(
+            "a body contains no control character".to_string(),
+        ));
+    }
+    Ok(())
 }
 
 pub fn validate_priority(priority: Option<i64>) -> Result<i64, AppError> {

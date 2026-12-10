@@ -3,8 +3,8 @@
 
 use crate::cli::{AddKind, SetArgs};
 use crate::commands::{
-    add_link, create_node, ensure_decision, ensure_task, id_list, session_id, touch_file,
-    validate_priority, validate_title, Ctx,
+    add_link, create_node, ensure_decision, ensure_task, has_control, id_list, session_id,
+    touch_file, validate_body, validate_priority, validate_title, Ctx,
 };
 use crate::error::AppError;
 use crate::model::rules::{check_task, task_is_closed, TaskOp};
@@ -47,6 +47,7 @@ pub fn add(ctx: &mut Ctx, kind: AddKind) -> Result<(), AppError> {
     let title = validate_title(&title)?;
     let priority = validate_priority(priority)?;
     let body = body.unwrap_or_default();
+    validate_body(&body)?;
 
     let deps = depends_on.map(|v| id_list(&v)).unwrap_or_default();
     for dep in &deps {
@@ -129,6 +130,7 @@ pub fn set(ctx: &mut Ctx, args: SetArgs) -> Result<(), AppError> {
             changed.push("title");
         }
         if let Some(body) = &args.body {
+            validate_body(body)?;
             let mut p = query::params();
             query::put_str(&mut p, "id", &t.id);
             query::put_str(&mut p, "value", body);
@@ -146,9 +148,10 @@ pub fn set(ctx: &mut Ctx, args: SetArgs) -> Result<(), AppError> {
             changed.push("priority");
         }
         if let Some(note) = &args.note {
-            if note.contains('\n') || note.chars().count() > 200 {
+            if has_control(note) || note.chars().count() > 200 {
                 return Err(AppError::invalid_value(
-                    "a progress note is one line of up to 200 characters".to_string(),
+                    "a progress note is one line of up to 200 characters, with no control character"
+                        .to_string(),
                 ));
             }
             let mut p = query::params();
@@ -198,6 +201,7 @@ pub fn set(ctx: &mut Ctx, args: SetArgs) -> Result<(), AppError> {
             changed.push("title");
         }
         if let Some(body) = &args.body {
+            validate_body(body)?;
             let mut p = query::params();
             query::put_str(&mut p, "id", &d.id);
             query::put_str(&mut p, "value", body);
@@ -226,7 +230,7 @@ fn transition(ctx: &mut Ctx, id: &str, status: &str) -> Result<(), AppError> {
 }
 
 fn note(ctx: &mut Ctx, id: &str, value: &str) -> Result<(), AppError> {
-    if value.contains('\n') || value.chars().count() > 200 {
+    if has_control(value) || value.chars().count() > 200 {
         return Err(AppError::invalid_value(
             "a progress note is one line of up to 200 characters".to_string(),
         ));

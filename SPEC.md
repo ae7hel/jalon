@@ -511,9 +511,9 @@ The interface is the `jalon` command line: `jalon <command> [arguments] [options
 | Options of one command | Exactly the options of its row in sections 9.4 to 9.11. `--json` belongs to the first row of this table and is accepted before or after the command name |
 | Session option | Every command that needs a session (section 6.2) accepts `--session ID`; `list` and `log` also accept it, as a filter |
 | Ids | Comma-separated lists of ids have no spaces: `t-4f2a,t-81be` |
-| Free text | Titles, bodies, reasons and notes are single arguments, quoted by the shell |
+| Free text | Titles, bodies, reasons and notes are single arguments, quoted by the shell, and contain no control character; a value that carries one is refused with `invalid_value` |
 | Paths | `--files` takes comma-separated paths, normalized as in section 4.4 |
-| Output | Compact plain text, no colors, no progress output. With `--json`, one JSON object, or one array for lists, whose field names are the property names of section 4.3 |
+| Output | Compact plain text, no progress output. Human-readable text is colored only when the stream is a terminal, `NO_COLOR` is not set and `--json` is not used; the palette and its rules are section 9.12, and the color changes no word, no line and no cap. With `--json`, one JSON object, or one array for lists, whose field names are the property names of section 4.3 |
 | Confirmation | A command that changes the graph prints one line, `ok: <verb> <ids>`, for example `ok: added t-4f2a`. With `--json` it prints `{"ok":true,"action":"<verb>","ids":"<ids>"}` instead |
 | `WHEN` values | A duration (`30m`, `2h`, `7d`), a UTC date (`2025-01-31`) or a UTC timestamp (`2025-01-31T14:30:00Z`) |
 | Help | `jalon --help`, `jalon help [COMMAND...]` and `jalon <command> --help` print the synopsis and every option of the command |
@@ -648,6 +648,28 @@ These commands need no store and change no graph.
 
 The same script serves the local loop and the end of an installation. `--local` builds the clone with `cargo build --release` and installs that build without network or checksum; `--local --no-build` installs `target/release/jalon` as it is, which is the fast loop while developing. `--uninstall` removes the executable of `--install-dir` and the completion block and files of `bash`, `zsh` and `fish`, and touches no store. Environment variables: `JALON_REPO`, `JALON_INSTALL_DIR`, `JALON_SOURCE_DIR`, `JALON_DOWNLOAD_BASE`, `JALON_LATEST_URL`, `JALON_SHELL`, `JALON_RC_FILE`, `JALON_TARGET`.
 
+### 9.12 Colors
+
+Text output meant for a human reader is colored. The color is a style only: the same lines, the same words, the same columns and the same caps as the plain form. Columns are padded before the color is applied, so the alignment never depends on the presence of color. JSON, the files Jalon writes (process logs, `export`, backups) and the errors printed as JSON stay plain.
+
+Color is on only when all three hold: the stream is a terminal (standard output for the normal text, standard error for the `error:` and `fix:` lines, tested separately), `NO_COLOR` is not set, and `--json` is not used. There is no option, no variable of Jalon's own and no configuration file to change this. All the color codes live in `src/output.rs`.
+
+| Element | Style |
+| --- | --- |
+| Brief labels | Bold, one color per section: `SESSION` blue, `PROCESS` magenta, `DOING` green, `READY` cyan, `BLOCKED` yellow, `DECIDED` blue, `OPEN` cyan, `REJECTED` red, `FILES` white, `START` green |
+| `ORPHAN` | Bold red |
+| `LOST` | Red |
+| `[doubtful: ...]`, `[dep cancelled ...]` | Yellow |
+| `P1` | Red; `P3` dim; `P2` unstyled |
+| Ids of the form `<prefix>-<chars>` | Cyan |
+| Relative ages | Dim |
+| `unblocks N` | Green |
+| Event kind in `log` | `created` green, `status` cyan, `edited` yellow, `archived` dim |
+| Session `system` | Dim |
+| `ok:` | Green |
+| `error:` | Red |
+| `fix:` | Yellow |
+
 ## 10. Agent contract
 
 An agent uses Jalon correctly when it follows ten rules. `jalon init --agent-file` installs them as a block of text at the top of the agent instruction file, for example `AGENTS.md`.
@@ -726,6 +748,7 @@ A build conforms to this specification when every criterion below holds on each 
 | B2 | Brief | The brief lists a `doubtful` task or decision with its marker after a decision it rests on is rejected or superseded |
 | O1 | Output | Every error prints `error:` and `fix:` lines; an unknown id lists the closest ids |
 | O2 | Output | Every command that accepts `--json` prints valid JSON, and every exit code is the one of section 9.2 |
+| O3 | Output | In a pipe, with `--json`, or with `NO_COLOR` set, the text output of `brief`, `log`, `list`, `show` and the errors contains no escape byte (`0x1b`); on a terminal only the style changes, never a word, a line or a cap |
 
 ## 12. Implementation requirements
 

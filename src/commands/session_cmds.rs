@@ -60,7 +60,7 @@ pub fn start(ctx: &mut Ctx, args: StartArgs) -> Result<(), AppError> {
     }
     output::out(&brief_line(
         "START",
-        &format!("{id} model {model} agent {agent}"),
+        &format!("{} model {model} agent {agent}", output::id(&id)),
     ));
     let rendered = brief::render_text(&built, caps);
     for line in rendered.lines {
@@ -185,12 +185,12 @@ pub fn session_line(s: &SessionRec, now: i64, stale_minutes: i64) -> String {
         "SESSION",
         &format!(
             "previous {} {} {}/{}, last active {} ({})",
-            s.id,
+            output::id(&s.id),
             state,
             s.model,
             s.agent,
             clock(s.last_activity),
-            output::age(s.last_activity, now)
+            output::age_text(&output::age(s.last_activity, now))
         ),
     )
 }

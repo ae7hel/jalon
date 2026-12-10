@@ -2,7 +2,8 @@
 
 use crate::cli::AddKind;
 use crate::commands::{
-    add_link, create_node, ensure_decision, id_list, session_id, touch_file, validate_title, Ctx,
+    add_link, create_node, ensure_decision, has_control, id_list, session_id, touch_file,
+    validate_body, validate_title, Ctx,
 };
 use crate::error::AppError;
 use crate::model::rules::{check_decision, is_superseded, DecisionOp};
@@ -21,9 +22,9 @@ const Q_ARCHIVED: &str =
 
 fn validate_reason(reason: &str) -> Result<String, AppError> {
     let reason = reason.trim();
-    if reason.is_empty() || reason.chars().count() > 300 || reason.contains('\n') {
+    if reason.is_empty() || reason.chars().count() > 300 || has_control(reason) {
         return Err(AppError::invalid_value(
-            "a reason is one line of 1 to 300 characters".to_string(),
+            "a reason is one line of 1 to 300 characters, with no control character".to_string(),
         ));
     }
     Ok(reason.to_string())
@@ -92,11 +93,13 @@ pub fn add(ctx: &mut Ctx, kind: AddKind) -> Result<(), AppError> {
         None => Vec::new(),
     };
 
+    let body = body.as_deref().unwrap_or("");
+    validate_body(body)?;
     let id = ids::decision(&ctx.snap.all_ids());
     let mut p = query::params();
     query::put_str(&mut p, "id", &id);
     query::put_str(&mut p, "title", &title);
-    query::put_str(&mut p, "body", body.as_deref().unwrap_or(""));
+    query::put_str(&mut p, "body", body);
     query::put_str(&mut p, "status", &status);
     query::put_str(&mut p, "reason", &reason);
     query::put_int(&mut p, "now", ctx.now);
@@ -105,7 +108,7 @@ pub fn add(ctx: &mut Ctx, kind: AddKind) -> Result<(), AppError> {
     ctx.snap.decisions.push(DecisionRec {
         id: id.clone(),
         title: title.clone(),
-        body: body.unwrap_or_default(),
+        body: body.to_string(),
         status: status.clone(),
         reason: reason.clone(),
         archived: false,
@@ -201,6 +204,7 @@ pub fn supersede(
     }
     let title = validate_title(title)?;
     let reason = validate_reason(reason)?;
+    validate_body(body.unwrap_or(""))?;
     let id = ids::decision(&ctx.snap.all_ids());
     let mut p = query::params();
     query::put_str(&mut p, "id", &id);

@@ -110,3 +110,35 @@ fn a_store_that_is_a_directory_is_a_store_problem() {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+#[test]
+fn control_characters_are_refused_in_free_text() {
+    let p = Project::new("sec-control");
+    p.init();
+    p.start();
+    let hostile = "escape\u{1b}[31mred";
+    let check = |args: &[&str]| {
+        let mut full: Vec<&str> = args.to_vec();
+        full.push("--json");
+        let out = p.output(&full);
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert_eq!(out.status.code(), Some(1), "{args:?}: {stdout}");
+        assert!(stdout.contains("invalid_value"), "{args:?}: {stdout}");
+    };
+    check(&["add", "task", hostile]);
+    check(&["add", "task", "Bell\u{7}"]);
+    check(&["add", "task", "Body", "--body", hostile]);
+    let t = p.task("Clean task");
+    check(&["set", t.as_str(), "--note", "note\u{1b}"]);
+    check(&["set", t.as_str(), "--body", "body\u{1b}"]);
+    check(&["add", "decision", hostile]);
+    check(&[
+        "add",
+        "decision",
+        "Rejected",
+        "--status",
+        "rejected",
+        "--reason",
+        "why\u{1b}",
+    ]);
+}
