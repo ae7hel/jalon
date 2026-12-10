@@ -15,7 +15,7 @@ pub const BLOCK: &str = "<!-- jalon:begin -->
 This project keeps its working state in a local graph. Use the `jalon` command.
 
 1. Before anything else, run `jalon start --model <your model> --agent <your agent name>` and read the brief. Do not ask the user what was going on: the brief says.
-2. Record only milestones: beginning a task, finishing a task, a decision, a rejected approach, a launched process. Every write costs tokens.
+2. Record only milestones: beginning a task (`jalon add task ...`, then `jalon take <id>`), finishing a task, a decision, a rejected approach, a launched process. Every write costs tokens.
 3. Prefer the combined forms: `jalon done <id> --note \"...\" --next <id>`, `jalon supersede`, and `jalon add` with `--depends-on` or `--files`.
 4. Start every long-running command with `jalon run --task <id> -- <command>`. Never start background processes directly.
 5. Never contradict a decision listed as DECIDED. To change it: `jalon supersede <id> \"<new title>\" --reason \"...\"`.

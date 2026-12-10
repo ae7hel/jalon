@@ -74,14 +74,20 @@ pub fn is_superseded(snap: &Snapshot, id: &str) -> bool {
 pub fn doubtful_on(snap: &Snapshot, id: &str) -> Option<String> {
     let mut visited: Vec<String> = Vec::new();
     let mut frontier: Vec<String> = snap.out(id, schema::BASED_ON);
+    // A rejected decision appears in the brief, a superseded one does not, so it is
+    // kept as a fallback and a rejected decision wins whenever one is reachable.
+    let mut superseded: Option<String> = None;
     while let Some(next) = frontier.pop() {
         if visited.contains(&next) {
             continue;
         }
         visited.push(next.clone());
         if let Some(d) = snap.decision(&next) {
-            if d.status == "rejected" || is_superseded(snap, &next) {
+            if d.status == "rejected" {
                 return Some(next);
+            }
+            if superseded.is_none() && is_superseded(snap, &next) {
+                superseded = Some(next.clone());
             }
         }
         for parent in snap.out(&next, schema::BASED_ON) {
@@ -90,7 +96,7 @@ pub fn doubtful_on(snap: &Snapshot, id: &str) -> Option<String> {
             }
         }
     }
-    None
+    superseded
 }
 
 pub fn is_doubtful(snap: &Snapshot, id: &str) -> bool {
@@ -669,6 +675,26 @@ mod tests {
             vec![("d-a", schema::BASED_ON, "d-b")],
         );
         assert_eq!(doubtful_on(&s, "d-a").as_deref(), Some("d-b"));
+    }
+
+    #[test]
+    fn a_rejected_decision_is_named_before_a_superseded_one() {
+        let s = snap(
+            vec![],
+            vec![
+                decision("d-a", "decided"),
+                decision("d-old", "decided"),
+                decision("d-new", "decided"),
+                decision("d-bad", "rejected"),
+            ],
+            vec![
+                ("d-a", schema::BASED_ON, "d-bad"),
+                ("d-a", schema::BASED_ON, "d-old"),
+                ("d-new", schema::SUPERSEDES, "d-old"),
+            ],
+        );
+        // A rejected decision stays in the brief; a superseded one does not.
+        assert_eq!(doubtful_on(&s, "d-a").as_deref(), Some("d-bad"));
     }
 
     #[test]

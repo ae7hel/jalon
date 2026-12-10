@@ -154,7 +154,8 @@ pub fn end(ctx: &mut Ctx, kill: bool, detach: bool, session: Option<&str>) -> Re
             query::put_str(&mut params, "id", &p.id);
             query::put_int(&mut params, "now", ctx.now);
             ctx.exec(Q_DETACH, params)?;
-            ctx.event("status", &p.id, "detached")?;
+            // `detached` is a property, not a status, so the event is `edited` (SPEC 4.6).
+            ctx.event("edited", &p.id, "detached")?;
         }
     }
     let mut p = query::params();

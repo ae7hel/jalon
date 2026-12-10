@@ -14,6 +14,7 @@ fn m9_the_agent_block_is_written_once_and_replacing_is_stable() {
     assert!(first.contains("<!-- jalon:begin -->"));
     assert!(first.contains("<!-- jalon:end -->"));
     assert!(first.contains("Before anything else, run `jalon start"));
+    assert!(first.contains("then `jalon take <id>`"), "{first}");
     p.ok(&["init", "--agent-file", "AGENTS.md"]);
     let second = std::fs::read_to_string(p.dir.join("AGENTS.md")).expect("read");
     assert_eq!(first, second);

@@ -122,13 +122,15 @@ fn record_start(store: &Store, id: &str, pid: i64, proc_start: i64) -> Result<()
          p.boot_time = $boot, p.updated_at = $now",
         p,
     )?;
+    // The process status does not change here, only its recorded identity, so the
+    // event is `edited` with the names of the properties (SPEC 4.6).
     events::write(
         &mut db.conn,
         &mut next_seq,
-        "status",
+        "edited",
         id,
         "system",
-        &format!("pid {pid}"),
+        "pid, proc_start, boot_time",
         now_ms(),
     )?;
     db.conn.commit()?;

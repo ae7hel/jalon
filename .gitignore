@@ -1,3 +1,4 @@
 /target
 .jalon/
 *.rl.lock
+.freebuff

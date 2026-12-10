@@ -246,7 +246,7 @@ Every command that changes the graph writes its events in the same transaction. 
 | `adopted` | An orphan process is adopted | The adopting session id |
 | `migrated` | A schema migration runs | `from -> to` |
 
-The `session` of an event written by reconciliation, by a migration or by `export` is `system`.
+The `session` of an event written by reconciliation, by a migration, by `export` or by the `run` supervisor recording the start or the end of its process is `system`. The `pid` and `detached` properties have no state transition, so their change is an `edited` event naming them.
 
 ### 4.7 Graph mapping
 
@@ -457,28 +457,28 @@ Sections appear in this order. A section with no item is not printed, except `SE
 Each line is a label padded to 8 characters, two spaces, then the content. Reference output:
 
 ```text
-SESSION  previous s-91ab INTERRUPTED opus/claude-code, last active 14:30Z (12m ago)
-PROCESS  p-22c1 ORPHAN pid 4821 "npm test --watch" 310 MB 42 s CPU -> jalon kill p-22c1 | jalon adopt p-22c1
-PROCESS  p-7d0e LOST pid 4790 "vite dev" no exit record
-PROCESS  p-31aa running pid 5120 "cargo watch" session s-4c10
-DOING    t-4f2a P1 Add JWT refresh | note: token store done, wiring middleware
-READY    t-81be P1 Write refresh tests (unblocks 3)
-READY    t-0f13 P2 Rotate the signing key (unblocks 2)
-READY    t-77c2 P2 Add the logout route (unblocks 1)
-READY    t-0c9d P2 Update README
-READY    t-2a90 P3 Rename the auth package
+SESSION   previous s-91ab INTERRUPTED opus/claude-code, last active 14:30Z (12m ago)
+PROCESS   p-22c1 ORPHAN pid 4821 "npm test --watch" 310 MB 42 s CPU -> jalon kill p-22c1 | jalon adopt p-22c1
+PROCESS   p-7d0e LOST pid 4790 "vite dev" no exit record
+PROCESS   p-31aa running pid 5120 "cargo watch" session s-4c10
+DOING     t-4f2a P1 Add JWT refresh | note: token store done, wiring middleware
+READY     t-81be P1 Write refresh tests (unblocks 3)
+READY     t-0f13 P2 Rotate the signing key (unblocks 2)
+READY     t-77c2 P2 Add the logout route (unblocks 1)
+READY     t-0c9d P2 Update README
+READY     t-2a90 P3 Rename the auth package
 +2 more READY: jalon list --ready
-BLOCKED  t-5e77 P2 Deploy to staging | waits for t-4f2a
-DECIDED  d-91c0 Use SQLite, not Postgres | reason: one writer is enough
-OPEN     d-3a18 Cookie or header for the token?
-REJECTED d-6b02 In-memory sessions | reason: lost on restart
-FILES    src/auth/refresh.ts, src/middleware.ts
+BLOCKED   t-5e77 P2 Deploy to staging | waits for t-4f2a
+DECIDED   d-91c0 Use SQLite, not Postgres | reason: one writer is enough
+OPEN      d-3a18 Cookie or header for the token?
+REJECTED  d-6b02 In-memory sessions | reason: lost on restart
+FILES     src/auth/refresh.ts, src/middleware.ts
 ```
 
 Rules of the format:
 
-- A previous session has the state `ended`, `INTERRUPTED` or `active`. With no previous session the line is `SESSION  previous none`.
-- A task or decision that is `doubtful` ends with `[doubtful: rests on <id>]`, naming one rejected or superseded decision it rests on.
+- A previous session has the state `ended`, `INTERRUPTED` or `active`. With no previous session the line is `SESSION   previous none`.
+- A task or decision that is `doubtful` ends with `[doubtful: rests on <id>]`, naming one rejected or superseded decision it rests on. That decision can be one the brief does not list, when it is superseded; `jalon show <id>` reads it. When several decisions qualify, a rejected one is named first.
 - A task with a cancelled dependency ends with `[dep cancelled <id>]`.
 - Resource figures of an orphan are left out when they cannot be read.
 - `jalon start` prints, before the brief, one line: `START    <session id> model <model> agent <agent>`.
@@ -657,7 +657,7 @@ An agent uses Jalon correctly when it follows ten rules. `jalon init --agent-fil
 | # | Rule | Reason |
 | --- | --- | --- |
 | 1 | Run `jalon start` before any other action and read the brief | The brief replaces transcript replay |
-| 2 | Write only at milestones: beginning a task, finishing a task, making a decision, rejecting an approach, launching a process | Every write costs tokens; milestones keep the trace useful |
+| 2 | Write only at milestones: beginning a task (`add`, then `take`), finishing a task, making a decision, rejecting an approach, launching a process | Every write costs tokens; milestones keep the trace useful; `take` is what puts the task in `DOING` |
 | 3 | Prefer combined forms: `done --next`, `supersede`, `add` with relationships and `--files` | Fewer calls, fewer forgotten links |
 | 4 | Start every long-running command with `jalon run` | The wrapper is what makes processes trackable |
 | 5 | Never contradict a decision listed as `DECIDED`; replace it with `supersede` and a reason | Keeps the decisions in force consistent |
@@ -678,7 +678,7 @@ An agent uses Jalon correctly when it follows ten rules. `jalon init --agent-fil
 This project keeps its working state in a local graph. Use the `jalon` command.
 
 1. Before anything else, run `jalon start --model <your model> --agent <your agent name>` and read the brief. Do not ask the user what was going on: the brief says.
-2. Record only milestones: beginning a task, finishing a task, a decision, a rejected approach, a launched process. Every write costs tokens.
+2. Record only milestones: beginning a task (`jalon add task ...`, then `jalon take <id>`), finishing a task, a decision, a rejected approach, a launched process. Every write costs tokens.
 3. Prefer the combined forms: `jalon done <id> --note "..." --next <id>`, `jalon supersede`, and `jalon add` with `--depends-on` or `--files`.
 4. Start every long-running command with `jalon run --task <id> -- <command>`. Never start background processes directly.
 5. Never contradict a decision listed as DECIDED. To change it: `jalon supersede <id> "<new title>" --reason "..."`.
