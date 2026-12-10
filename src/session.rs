@@ -28,7 +28,7 @@ pub fn resolve(
         0 => Err(AppError::refused(
             "no_session",
             "no session is active, so this command has no session to write with",
-            "run `jalon start --model <model> --agent <agent>` first",
+            "run `jalon start` first; it needs no option",
         )),
         _ => {
             let list = usable

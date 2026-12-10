@@ -136,7 +136,7 @@ Times are integers: milliseconds since epoch, UTC.
 
 | Command | Options | Purpose |
 | --- | --- | --- |
-| `start` | `--model`, `--agent`, `--full`, `--json` | Create a session and print the brief. |
+| `start` | `--model`, `--agent`, `--full`, `--json` | Create a session and print the brief; `--model` and `--agent` default to `unknown`. |
 | `brief` | `--full`, `--session ID`, `--json` | Print the brief. |
 | `end` | `--kill`, `--detach`, `--session ID` | End a session. |
 | `ping` | `--session ID` | Update last activity. |
@@ -201,7 +201,7 @@ rest on a cancelled dependency are marked `[doubtful: rests on ...]`.
 `jalon init --agent-file PATH` writes a fixed block (SPEC 10.2) at the
 top of PATH, between `<!-- jalon:begin -->` and `<!-- jalon:end -->`
 markers. A second run replaces the block in place without touching the
-rest of the file. It carries the ten rules of SPEC 10.1 as a six-step
+rest of the file. It carries the ten rules of SPEC 10.1 as a seven-step
 core loop, a decisions paragraph and a habits paragraph.
 
 ## 9. Sharing and migration (SPEC 3.8, 3.9)

@@ -17,12 +17,13 @@ pub const BLOCK: &str = r#"<!-- jalon:begin -->
 This project keeps its working state in a local graph. `jalon help` lists every command.
 
 Core loop:
-1. Start: `jalon start --model <model> --agent <agent>`. Read the brief; do not ask the user what was going on.
-2. Begin: `jalon add task "<title>" --files <paths> --depends-on <ids> --based-on <ids>`, then `jalon take <id>`. One task is one outcome and a few files; split the rest into tasks and link them with `--depends-on`. Pass only the flags that apply; add a file found later with `jalon set <id> --files <path>`.
-3. Before editing a file: `jalon file <path>` shows the tasks and decisions that concern it.
-4. Finish: `jalon done <id> --note "<where it stands>" --next <id>`, then commit. Keep the commit with the task: `jalon set <id> --note "commit <sha>"`.
+1. Open: `jalon start`. It needs no option: add `--model <model> --agent <agent>` only when you know them. Read the brief it prints; do not ask the user what was going on.
+2. Plan: if the work is not in the brief yet, add one task per step: `jalon add task "<title>" --files <paths> --depends-on <ids> --parent <id>`. One task is one outcome and a few files; when a task is too large, make it a parent and add the parts with `--parent`. Then `jalon brief` again.
+3. Work the list one task at a time: take the first `READY` line of the brief, `jalon take <id>`, do it, `jalon done <id> --note "<where it stands>"`, and start the next `READY`. `done --next <id>` takes the next task in the same call.
+4. Before editing a file: `jalon file <path>` shows the tasks and decisions that concern it; add a file found later with `jalon set <id> --files <path>`.
 5. Long command: `jalon run --task <id> -- <command>`. Never start a background process directly.
-6. Stop: always `jalon end --kill`, or `jalon end --detach` to keep processes running.
+6. Commit, then keep the hash with the task: `jalon set <id> --note "commit <sha>"`.
+7. Stop: always `jalon end --kill`, or `jalon end --detach` to keep processes running.
 
 Decisions: `jalon add decision "<title>" --status decided --reason "..."`; a failed approach with `--status rejected --reason "..."`. Never contradict a DECIDED item: `jalon supersede <id> "<new title>" --reason "..."`. Do not retry a REJECTED approach.
 

@@ -570,14 +570,14 @@ An error prints two lines on standard error: `error: <what went wrong>` and `fix
 
 | Command | Options | Behavior |
 | --- | --- | --- |
-| `jalon start` | `--model NAME`, `--agent NAME`, `--small`, `--full`, `--json` | Creates a session (section 6.1), runs reconciliation, prints the `START` line and the brief. `--small` is the default. |
-| `jalon brief` | `--small`, `--full`, `--json` | Prints the brief (section 8) without creating a session. |
-| `jalon end` | `--kill`, `--detach` | Ends the session (section 7.4). One of the two options is required when the session has running processes. |
-| `jalon ping` | | Refreshes the session's `last_activity` and changes nothing else. |
+| `jalon start` | `--model NAME`, `--agent NAME`, `--small`, `--full`, `--json` | Creates a session (section 6.1), runs reconciliation, prints the `START` line and the brief. `--model` and `--agent` are optional and default to `unknown`, so an agent that does not know them starts without them. `--small` is the default. |
+| `jalon brief` | `--small`, `--full`, `--session ID`, `--json` | Prints the brief (section 8) without creating a session. |
+| `jalon end` | `--kill`, `--detach`, `--session ID` | Ends the session (section 7.4). One of the two options is required when the session has running processes. |
+| `jalon ping` | `--session ID` | Refreshes the session's `last_activity` and changes nothing else. |
 
 ### 9.6 Task commands
 
-Every command in this group needs a session. Transitions follow section 5.3.
+Every command in this group needs a session, and every one of them also accepts `--session ID` (section 6.2). Transitions follow section 5.3.
 
 | Command | Options | Behavior |
 | --- | --- | --- |
@@ -591,7 +591,7 @@ Every command in this group needs a session. Transitions follow section 5.3.
 
 ### 9.7 Decision commands
 
-Every command in this group needs a session.
+Every command in this group needs a session, and every one of them also accepts `--session ID` (section 6.2).
 
 | Command | Options | Behavior |
 | --- | --- | --- |
@@ -602,7 +602,7 @@ Every command in this group needs a session.
 
 ### 9.8 Relationship and archive commands
 
-Every command in this group needs a session.
+Every command in this group needs a session, and every one of them also accepts `--session ID` (section 6.2).
 
 | Command | Options | Behavior |
 | --- | --- | --- |
@@ -679,7 +679,7 @@ An agent uses Jalon correctly when it follows ten rules. `jalon init --agent-fil
 | # | Rule | Reason |
 | --- | --- | --- |
 | 1 | Run `jalon start` before any other action and read the brief | The brief replaces transcript replay |
-| 2 | Write only at milestones: beginning a task (`add`, then `take`), finishing a task, making a decision, rejecting an approach, launching a process | Every write costs tokens; milestones keep the trace useful; `take` is what puts the task in `DOING` |
+| 2 | Write only at milestones: beginning a task (`add`, then `take`), finishing a task, making a decision, rejecting an approach, launching a process. Work the `READY` list of the brief one task at a time, and split a task that is too large into subtasks with `--parent` | Every write costs tokens; milestones keep the trace useful; `take` is what puts the task in `DOING`; one task at a time is what makes the trace resumable |
 | 3 | Prefer combined forms: `done --next`, `supersede`, `add` with relationships and `--files`, `set --files` when the files are known later | Fewer calls, fewer forgotten links |
 | 4 | Start every long-running command with `jalon run` | The wrapper is what makes processes trackable |
 | 5 | Never contradict a decision listed as `DECIDED`; replace it with `supersede` and a reason | Keeps the decisions in force consistent |
@@ -691,7 +691,7 @@ An agent uses Jalon correctly when it follows ten rules. `jalon init --agent-fil
 
 ### 10.2 Installed text
 
-`jalon init --agent-file PATH` writes exactly this block at the top of PATH, above what the file already holds, and creates PATH when it is missing. The markers let a later `init` replace the block in place without touching the rest of the file. Its six steps of the core loop, its decisions paragraph and its habits paragraph carry the ten rules of section 10.1.
+`jalon init --agent-file PATH` writes exactly this block at the top of PATH, above what the file already holds, and creates PATH when it is missing. The markers let a later `init` replace the block in place without touching the rest of the file. Its seven steps of the core loop, its decisions paragraph and its habits paragraph carry the ten rules of section 10.1.
 
 ```markdown
 <!-- jalon:begin -->
@@ -700,12 +700,13 @@ An agent uses Jalon correctly when it follows ten rules. `jalon init --agent-fil
 This project keeps its working state in a local graph. `jalon help` lists every command.
 
 Core loop:
-1. Start: `jalon start --model <model> --agent <agent>`. Read the brief; do not ask the user what was going on.
-2. Begin: `jalon add task "<title>" --files <paths> --depends-on <ids> --based-on <ids>`, then `jalon take <id>`. One task is one outcome and a few files; split the rest into tasks and link them with `--depends-on`. Pass only the flags that apply; add a file found later with `jalon set <id> --files <path>`.
-3. Before editing a file: `jalon file <path>` shows the tasks and decisions that concern it.
-4. Finish: `jalon done <id> --note "<where it stands>" --next <id>`, then commit. Keep the commit with the task: `jalon set <id> --note "commit <sha>"`.
+1. Open: `jalon start`. It needs no option: add `--model <model> --agent <agent>` only when you know them. Read the brief it prints; do not ask the user what was going on.
+2. Plan: if the work is not in the brief yet, add one task per step: `jalon add task "<title>" --files <paths> --depends-on <ids> --parent <id>`. One task is one outcome and a few files; when a task is too large, make it a parent and add the parts with `--parent`. Then `jalon brief` again.
+3. Work the list one task at a time: take the first `READY` line of the brief, `jalon take <id>`, do it, `jalon done <id> --note "<where it stands>"`, and start the next `READY`. `done --next <id>` takes the next task in the same call.
+4. Before editing a file: `jalon file <path>` shows the tasks and decisions that concern it; add a file found later with `jalon set <id> --files <path>`.
 5. Long command: `jalon run --task <id> -- <command>`. Never start a background process directly.
-6. Stop: always `jalon end --kill`, or `jalon end --detach` to keep processes running.
+6. Commit, then keep the hash with the task: `jalon set <id> --note "commit <sha>"`.
+7. Stop: always `jalon end --kill`, or `jalon end --detach` to keep processes running.
 
 Decisions: `jalon add decision "<title>" --status decided --reason "..."`; a failed approach with `--status rejected --reason "..."`. Never contradict a DECIDED item: `jalon supersede <id> "<new title>" --reason "..."`. Do not retry a REJECTED approach.
 
