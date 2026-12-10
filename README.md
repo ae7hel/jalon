@@ -82,6 +82,29 @@ jalon brief
 
 Commands that write need an active session; `jalon start` creates one. `jalon end --kill` (or `--detach`) closes it and writes `.jalon/graph.rl.bak`.
 
+### Agent file
+
+`jalon init --agent-file AGENTS.md` writes the rules an agent follows between the markers `<!-- jalon:begin -->` and `<!-- jalon:end -->`, creating the file when it is missing and replacing a previous block. Agents that read `AGENTS.md` (or `CLAUDE.md`, `.cursorrules`) apply it on their own; `jalon doctor` reports `agent rules` as `fail` when the markers are absent. If you prefer to paste the block by hand, it is:
+
+```markdown
+<!-- jalon:begin -->
+## Project state (jalon)
+
+This project keeps its working state in a local graph. Use the `jalon` command.
+
+1. Before anything else, run `jalon start --model <your model> --agent <your agent name>` and read the brief. Do not ask the user what was going on: the brief says.
+2. Record only milestones: beginning a task (`jalon add task ...`, then `jalon take <id>`), finishing a task, a decision, a rejected approach, a launched process. Every write costs tokens.
+3. Prefer the combined forms: `jalon done <id> --note "..." --next <id>`, `jalon supersede`, and `jalon add` with `--depends-on` or `--files`.
+4. Start every long-running command with `jalon run --task <id> -- <command>`. Never start background processes directly.
+5. Never contradict a decision listed as DECIDED. To change it: `jalon supersede <id> "<new title>" --reason "..."`.
+6. Do not retry an approach listed as REJECTED. Record each new failed approach as a rejected decision with its reason.
+7. Nothing is ever deleted. Use `jalon archive` only when asked.
+8. Keep titles to one line; put detail in `--body`.
+9. Before a long operation and before you stop, record where you are: `jalon set <id> --note "..."`.
+10. When you finish, run `jalon end --kill`, or `jalon end --detach` for processes that must keep running.
+<!-- jalon:end -->
+```
+
 ### Help, completion and update
 
 ```bash
@@ -133,6 +156,8 @@ cargo test --test cli --test json --test security --test install
 ```
 
 The layout, the milestones, the hard rules and the git workflow are in `AGENTS.md`; the behaviour is specified in `SPEC.md`; the dependencies are listed in `DEPENDENCIES.md`.
+
+To keep an agent from forgetting the rules, a repository can fail CI when `AGENTS.md` (or the file passed to `--agent-file`) no longer contains the `<!-- jalon:begin -->` and `<!-- jalon:end -->` markers; `jalon doctor` reports the same check as `agent rules`.
 
 ## License
 

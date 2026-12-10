@@ -77,7 +77,7 @@ struct Check {
     detail: String,
 }
 
-pub fn doctor(ctx: &mut Ctx) -> Result<(), AppError> {
+pub fn doctor(ctx: &mut Ctx, agent_file: Option<&str>) -> Result<(), AppError> {
     let mut checks: Vec<Check> = Vec::new();
 
     checks.push(Check {
@@ -226,6 +226,39 @@ pub fn doctor(ctx: &mut Ctx) -> Result<(), AppError> {
             format!("bad {}", bad_edge.join("; "))
         },
     });
+
+    // Agent rules (SPEC 10.2): detect whether the project's agent file carries
+    // the jalon block, so an agent that forgets to read it is visible.
+    let agent_path = agent_file.unwrap_or("AGENTS.md");
+    let agent_check = if std::path::Path::new(agent_path).exists() {
+        match std::fs::read_to_string(agent_path) {
+            Ok(text) => {
+                let has_begin = text.contains(crate::agent_block::BEGIN);
+                let has_end = text.contains(crate::agent_block::END);
+                Check {
+                    name: "agent rules",
+                    ok: has_begin && has_end,
+                    detail: if has_begin && has_end {
+                        format!("block present in {agent_path}")
+                    } else {
+                        format!("block missing in {agent_path}")
+                    },
+                }
+            }
+            Err(_) => Check {
+                name: "agent rules",
+                ok: false,
+                detail: format!("could not read {agent_path}"),
+            },
+        }
+    } else {
+        Check {
+            name: "agent rules",
+            ok: true,
+            detail: format!("no agent file (run jalon init --agent-file {agent_path})"),
+        }
+    };
+    checks.push(agent_check);
 
     let failed = checks.iter().filter(|c| !c.ok).count();
     if ctx.json {

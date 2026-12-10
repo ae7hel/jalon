@@ -173,6 +173,10 @@ pub fn dispatch(cli: Cli) -> Result<(), AppError> {
             crate::output::out(&line);
             if let Some(path) = agent_file {
                 crate::agent_block::install(std::path::Path::new(path))?;
+            } else {
+                crate::output::out(
+                    "hint: run `jalon init --agent-file AGENTS.md` to install the agent rules",
+                );
             }
             return Ok(());
         }
@@ -307,7 +311,7 @@ fn run(ctx: &mut Ctx, command: Command) -> Result<(), AppError> {
     match command {
         Command::Init { .. } => Ok(()),
         Command::Info => store_cmds::info(ctx),
-        Command::Doctor => store_cmds::doctor(ctx),
+        Command::Doctor { agent_file } => store_cmds::doctor(ctx, agent_file.as_deref()),
         Command::Export { .. } => Ok(()),
         Command::Restore => Ok(()),
         Command::Completions { .. } => Ok(()),
@@ -450,7 +454,7 @@ fn command_writes(command: &Command) -> bool {
     !matches!(
         command,
         Command::Info
-            | Command::Doctor
+            | Command::Doctor { .. }
             | Command::Export { .. }
             | Command::Restore
             | Command::Brief { .. }
