@@ -146,6 +146,22 @@ help [COMMAND...] completions bash|zsh|fish update [--check]
 
 `jalon info` prints the store path, its size, the schema version, the project id, the linked Relate version and node counts; `jalon doctor` checks the store and prints one line per check. Text output is colored when the stream is a terminal; set `NO_COLOR` to keep it plain.
 
+## Architecture
+
+```mermaid
+flowchart LR
+  cli[jalon CLI] --> cmds[commands]
+  cmds --> store[store: lock + schema + query + events]
+  store --> relate[(relate library)]
+  relate --> file[(.jalon/graph.rl single file)]
+  cmds --> brief[brief]
+  cmds --> process[process reconcile/run/kill]
+```
+
+Jalon is one Rust executable. Relate is embedded as a library; the store is
+a single file; every command takes the lock, runs in one transaction, and
+writes its events alongside the change.
+
 ## Reading state
 
 The brief summarizes; the full detail is one command away:

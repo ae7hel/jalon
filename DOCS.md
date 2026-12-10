@@ -1,0 +1,247 @@
+# Jalon — Complete Documentation
+
+This document is the full reference for Jalon. For the short pitch and
+quick start, see `README.md`.
+
+## 1. What Jalon is
+
+Jalon is a command-line tool in which coding agents and developers record
+the state of a software project (tasks, decisions, processes) so that a
+new session resumes from a short brief. It is one Rust executable,
+`jalon`, with the Relate graph database embedded as a library. The state
+lives in one file, `.jalon/graph.rl`. It runs on Linux and macOS.
+
+No server, no network access except `jalon update` and `install.sh`, no
+`relate` program required.
+
+## 2. Architecture
+
+```mermaid
+flowchart LR
+  subgraph CLI[jalon executable]
+    cli[cli.rs]
+    cmds[commands/*]
+    brief[brief.rs]
+    process[process/*]
+  end
+  subgraph Store[store/]
+    lock[lock.rs]
+    schema[schema.rs]
+    query[query.rs]
+    events[events.rs]
+  end
+  relate[(relate library)]
+  file[(.jalon/graph.rl single file)]
+  cli --> cmds
+  cmds --> store
+  store --> relate
+  relate --> file
+  process --> cmds
+  brief --> store
+```
+
+- `src/cli.rs` parses every command and option (SPEC 9).
+- `src/commands/*` implements commands; one command = one transaction.
+- `src/store/*` opens the single file store, takes the lock, creates the
+  schema, runs parameterized Cypher, writes events.
+- `src/model/*` holds Rust types and the rules (transitions, computed
+  states, ranking, cycle checks).
+- `src/brief.rs` builds and renders the resume sheet.
+- `src/process/*` reconciles recorded processes with the OS.
+- `src/output.rs` is the only place that prints.
+
+Relate is linked into the executable as a library. `relate serve`, Bolt,
+HTTP and MCP are never used. The only network access is `jalon update`
+and `install.sh`, which run the system `curl`.
+
+## 3. Installation
+
+### From a release
+
+```sh
+curl -fsSL https://github.com/<owner>/jalon/releases/latest/download/install.sh | sh
+```
+
+Or run the bundled script:
+
+```sh
+./install.sh          # release asset, checksum verified
+./install.sh --local  # build this clone and install it
+./install.sh --uninstall
+```
+
+### From source
+
+```sh
+rustup toolchain install stable   # Rust 1.99 minimum
+cargo build --release
+cp target/release/jalon ~/.local/bin/
+```
+
+Completions are installed into bash/zsh/fish profiles by `install.sh`.
+
+## 4. Store and files
+
+| File | Purpose |
+| --- | --- |
+| `.jalon/graph.rl` | The single-file store (Relate). |
+| `.jalon/lock` | Advisory lock, taken by every command. |
+| `.jalon/logs/` | Process output captured by `jalon run`. |
+| `.jalon/graph.rl.bak` | Backup created by `doctor`/`export`. |
+
+Environment variables:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `JALON_STORE` | (auto-discover) | Path to a store file. |
+| `JALON_SESSION` | (none) | Current session id. |
+| `JALON_STALE_MINUTES` | 15 | Stale session threshold. |
+| `JALON_LOCK_TIMEOUT_MS` | 10000 | Lock timeout. |
+
+Discovery (SPEC 3.5): `.jalon/` in the current directory or any parent.
+`--store PATH` and `JALON_STORE` override it.
+
+Exit codes: 0 success, 1 refused, 2 usage, 3 store problem, 4 store busy.
+
+## 5. Data model (SPEC 4)
+
+Nodes: `Task`, `Decision`, `Process`, `Session`, `File`, `Event`, `Meta`.
+
+Relationships: `DEPENDS_ON`, `SUBTASK_OF`, `BASED_ON`, `SUPERSEDES`,
+`SERVES`, `TOUCHES`, `CREATED`.
+
+Ids: `t-` Task, `d-` Decision, `p-` Process, `s-` Session, followed by 4
+base-36 characters.
+
+Task states: `todo`, `in_progress`, `done`, `cancelled`.
+Decision states: `open`, `decided`, `rejected`.
+Process states: `running`, `exited`, `killed`, `lost`.
+Session states: `active`, `ended`.
+
+Times are integers: milliseconds since epoch, UTC.
+
+## 6. Commands
+
+### Store commands
+
+| Command | Options | Purpose |
+| --- | --- | --- |
+| `init` | `--from PATH`, `--agent-file PATH` | Create the store; optionally seed from a file; install the agent block. |
+| `info` | `--json` | Store location, project id, schema version, counts. |
+| `doctor` | `--agent-file PATH`, `--json` | Health checks, including agent rules detection. |
+| `export` | `PATH` | Copy the store to PATH. |
+| `restore` | `PATH` | Restore the store from a backup/copy. |
+
+### Session commands
+
+| Command | Options | Purpose |
+| --- | --- | --- |
+| `start` | `--model`, `--agent`, `--full`, `--json` | Create a session and print the brief. |
+| `brief` | `--full`, `--session ID`, `--json` | Print the brief. |
+| `end` | `--kill`, `--detach`, `--session ID` | End a session. |
+| `ping` | `--session ID` | Update last activity. |
+
+### Write commands
+
+| Command | Options | Purpose |
+| --- | --- | --- |
+| `add task TITLE` | `--body`, `--priority 1\|2\|3`, `--depends-on ID`, `--files PATH...` | Create a task. |
+| `add decision TITLE` | `--body` | Create a decision. |
+| `set ID` | `--title`, `--body`, `--priority`, `--note` | Edit a node. |
+| `take ID` | | Claim a task (becomes in_progress). |
+| `release ID` | | Release a claimed task. |
+| `done ID` | `--note`, `--next ID` | Mark a task done. |
+| `cancel ID` | `--reason` | Cancel a task. |
+| `reopen ID` | | Reopen a closed task. |
+| `decide ID` | `--reason` | Decide an open decision. |
+| `reject ID` | `--reason` | Reject an open decision. |
+| `supersede ID TITLE` | `--reason` | Replace a decided decision. |
+| `link A B TYPE` | | Add a relationship. |
+| `unlink A B TYPE` | | Remove a relationship. |
+| `archive ID` | | Archive a node. |
+| `unarchive ID` | | Unarchive a node. |
+
+### Process commands
+
+| Command | Options | Purpose |
+| --- | --- | --- |
+| `run` | `--task ID`, `--detach`, `-- CMD...` | Run a command, tracked. |
+| `reconcile` | | Reconcile recorded processes with the OS. |
+| `kill ID` | | End a recorded process. |
+| `adopt ID` | | Adopt an orphan process. |
+
+### Reading commands
+
+| Command | Options | Purpose |
+| --- | --- | --- |
+| `show ID` | `--json` | Full node detail, relations, last 10 events. |
+| `list` | `--type`, `--status`, `--ready`, `--blocked`, `--doubtful`, `--archived`, `--all`, `--session ID`, `--limit N`, `--json` | List nodes. |
+| `impact ID` | `--json` | Dependents through chains (up to 50). |
+| `log` | `--limit N`, `--since WHEN`, `--session ID`, `--target ID`, `--kind KIND`, `--json` | Event log, newest first. |
+| `file PATH` | `--all`, `--json` | Tasks/decisions touching a file. |
+
+### Other
+
+| Command | Purpose |
+| --- | --- |
+| `help [COMMAND...]` | Help. |
+| `completions SHELL` | Completion script (bash/zsh/fish). |
+| `update` | Update via the official installer. |
+
+## 7. The brief
+
+`jalon start` and `jalon brief` print a resume sheet with sections:
+SESSION, PROCESS, DOING, READY, BLOCKED, DECIDED, OPEN, REJECTED, FILES.
+Caps: small (default) and full (`--full`). Truncated sections print a
+`+N more ...` line pointing to the right `list` command. Decisions that
+rest on a cancelled dependency are marked `[doubtful: rests on ...]`.
+
+## 8. Agent contract (SPEC 10)
+
+`jalon init --agent-file PATH` writes a fixed block (SPEC 10.2) between
+`<!-- jalon:begin -->` and `<!-- jalon:end -->` markers. A second run
+replaces the block without touching the rest of the file. The ten rules
+are listed in SPEC 10.1 and installed verbatim.
+
+## 9. Sharing and migration (SPEC 3.8, 3.9)
+
+`jalon export PATH` / `jalon restore PATH` move the store between
+machines. Schema version is checked on open; migration scaffold lives in
+`src/store/mod.rs`. `project_id` is stored in the `Meta` node.
+
+## 10. Processes (SPEC 7)
+
+`jalon run --task ID -- CMD` wraps a command and records it. `--detach`
+leaves it running. `jalon reconcile` updates states from the OS.
+`jalon kill ID` ends a recorded process. `jalon adopt ID` takes over an
+orphan. `jalon end --kill` / `--detach` handles session-owned processes.
+
+## 11. Reading state after a section ends
+
+The brief summarizes; full detail is one command away:
+
+```sh
+jalon show d-xxxx            # body, reason, state, relations, events
+jalon list --type decision   # all decisions (--status, --limit)
+jalon impact t-xxxx          # dependents through chains
+jalon log --limit 20         # recent events (--target, --kind, --since)
+jalon file src/foo.rs        # everything touching a file
+```
+
+`jalon brief --full` raises the caps; `jalon list --all` includes
+archived items.
+
+## 12. Development
+
+```sh
+cargo fmt --all --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+Branches: `main` (released), `dev` (integration), `feat/*`, `fix/*`,
+`test/*`, `docs/*`, `chore/*`. See `AGENTS.md` for the full workflow.
+
+## 13. License
+
+MIT.
