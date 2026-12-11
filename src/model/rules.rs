@@ -37,6 +37,19 @@ pub fn is_blocked(snap: &Snapshot, t: &TaskRec) -> bool {
     task_is_open(t) && blocking_dependency(snap, t).is_some()
 }
 
+/// The first `DEPENDS_ON` target of the task that is `cancelled`. A cancelled
+/// dependency does not block, but the brief marks the task with it so that the
+/// agent reviews it (SPEC 5.2, 8.2).
+pub fn cancelled_dependency(snap: &Snapshot, t: &TaskRec) -> Option<String> {
+    for id in snap.out(&t.id, schema::DEPENDS_ON) {
+        match snap.task(&id) {
+            Some(dep) if dep.status == CANCELLED => return Some(id),
+            _ => {}
+        }
+    }
+    None
+}
+
 pub fn is_ready(snap: &Snapshot, t: &TaskRec) -> bool {
     t.status == TODO && !t.archived && !is_blocked(snap, t)
 }
@@ -578,6 +591,10 @@ mod tests {
             vec![("t-a", schema::DEPENDS_ON, "t-b")],
         );
         assert!(!is_blocked(&s, s.task("t-a").unwrap()));
+        assert_eq!(
+            cancelled_dependency(&s, s.task("t-a").unwrap()),
+            Some("t-b".to_string())
+        );
     }
 
     #[test]
