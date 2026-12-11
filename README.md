@@ -76,7 +76,7 @@ jalon done t-xxxx --note "green"
 jalon brief
 ```
 
-Commands that write need an active session; `jalon start` creates one. `jalon end --kill` (or `--detach`) closes it and writes `.jalon/graph.rl.bak`. To make your agent run this without being asked, see [Make the agent use it](#make-the-agent-use-it).
+Commands that write need an active session; `jalon start` creates one. `jalon end --kill` (or `--detach`) closes it and writes `.jalon/graph.rl.bak`. The last tagged build is [`v0.3.1`](https://github.com/ae7hel/jalon/tree/v0.3.1); `git clone --branch v0.3.1 https://github.com/ae7hel/jalon` gets exactly that code. To make your agent run this without being asked, see [Make the agent use it](#make-the-agent-use-it).
 
 ### Agent file
 
@@ -234,7 +234,7 @@ The layout, the milestones, the hard rules and the git workflow are in `AGENTS.m
 
 Releases use Semantic Versioning: `CHANGELOG.md` records each version, `Cargo.toml` carries it, and an annotated `vMAJOR.MINOR.PATCH` tag marks it on `main`.
 
-To keep an agent from forgetting the rules, a repository can fail CI when `AGENTS.md` (or the file passed to `--agent-file`) no longer contains the `<!-- jalon:begin -->` and `<!-- jalon:end -->` markers; `jalon doctor` reports the same check as `agent rules`.
+To keep an agent from forgetting the rules, a repository that runs CI can fail a check when `AGENTS.md` (or the file passed to `--agent-file`) no longer contains the `<!-- jalon:begin -->` and `<!-- jalon:end -->` markers; Jalon has no CI of its own, and `jalon doctor` reports the same check as `agent rules`.
 
 ## License
 
