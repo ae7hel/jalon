@@ -28,6 +28,29 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   builds a local clone, and `jalon update` only prints how to update from
   source.
 
+## [0.3.1] - 2026-12-11
+
+Patch release: no interface changed, only behavior that the specification
+already required and documentation that contradicted it.
+
+### Fixed
+
+- The brief marks a task that depends on a cancelled task with
+  `[dep cancelled <id>]` (SPEC 5.2, 8.2). The marker was specified but never
+  printed.
+- `--version` is accepted by every command and subcommand, not only by
+  `jalon` itself (SPEC 9.1).
+- `DOCS.md` matches the shipped command line: `restore` takes no argument,
+  `link FROM RELATIONSHIP TO`, the `add decision` options (`--status`,
+  `--reason`, `--based-on`, `--supersedes`, `--files`), the `add task`
+  options (`--parent`, `--based-on`), `archive --closed`/`--before`,
+  `start --small`, and the `[doubtful: rests on <id>]` marker.
+- `demo/README.md` shows the real brief of `demo/graph.rl` and the real
+  counts (8 tasks, 4 decisions).
+- `SPEC.md` §1.4, §9.11 and §12 describe the source-only installer and the
+  offline `jalon update` that the code actually ships, and the unused
+  `update_failed` error code is gone (SPEC 9.3).
+
 ## [0.3.0] - 2026-12-11
 
 Development build. Not yet 1.0: the core is usable and the brief, the agent
