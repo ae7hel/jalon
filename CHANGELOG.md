@@ -55,11 +55,7 @@ First stable release, matching SPEC 1 to 12.
 
 ## [0.2.0] - 2026-12-10
 
-Development build: the store layer, the model and rules, the store
-commands, sessions and write commands, reading commands, the brief and the
-process wrapper, plus `DOCS.md`. History in Git.
-
-## [0.1.0] - 2026-12-09
-
-Development build: the crate, the embedding spike, the CLI skeleton and the
-first store. History in Git.
+First tagged development build: the store layer, the model and rules, the
+store commands, sessions and write commands, reading commands, the brief
+and the process wrapper, plus `DOCS.md`. Earlier bootstrap commits have no
+tag; their history is in Git.
