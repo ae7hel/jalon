@@ -249,9 +249,9 @@ pub enum Command {
         #[arg(value_name = "SHELL")]
         shell: String,
     },
-    /// Install the newest official release of jalon
+    /// Print how to update jalon from source
     Update {
-        /// Only report whether a newer release exists
+        /// Only report the installed version
         #[arg(long)]
         check: bool,
     },

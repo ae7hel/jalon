@@ -84,18 +84,12 @@ fn every_command_prints_one_valid_json_value() {
     call(&["end"]);
     call(&["restore"]);
 
-    // `update --check` reads a fixture instead of the network.
-    let fixture = p.dir.join("latest.json");
-    std::fs::write(&fixture, "{\"tag_name\":\"v9.9.9\"}").expect("fixture");
-    let url = format!("file://{}", fixture.display());
-    let output = p.output_with_env(
-        &["--json", "update", "--check"],
-        &[("JALON_LATEST_URL", &url)],
-    );
+    // `update --check` only prints: no release channel, no network.
+    let output = p.output(&["--json", "update", "--check"]);
     assert!(output.status.success());
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(json_is_valid(&stdout), "{stdout}");
-    assert!(stdout.contains("\"newer\":true"), "{stdout}");
+    assert!(stdout.contains("\"channel\":\"source\""), "{stdout}");
 }
 
 #[test]

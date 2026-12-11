@@ -24,7 +24,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the author.
 - Every release updates `Cargo.toml`, adds a section here, and moves the
   schema version only with a migration (SPEC 3.9). `jalon --version`
-  prints the crate version; `install.sh` picks the newest `v*` tag.
+  prints the crate version. There are no release assets yet: `install.sh`
+  builds a local clone, and `jalon update` only prints how to update from
+  source.
 
 ## [0.3.0] - 2026-12-11
 

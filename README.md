@@ -34,17 +34,17 @@ Jalon stores its state in a plain Relate database: there is no Jalon-specific fi
 
 I have tested Jalon on **Arch Linux (x86_64)** only. macOS and other Linux distributions are supported by the design, but I have not run them: report what you find on another system.
 
-Jalon is built from source: there are no prebuilt release assets yet. The only requirements are Rust 1.99 or newer (the minimum of `relate` 1.6), a C library and `curl` for the installer. On Arch Linux:
+Jalon is built from source: there are no prebuilt release assets. The only requirements are Rust 1.99 or newer (the minimum of `relate` 1.6) and a C library; installing Rust with `rustup` also needs `curl`. On Arch Linux:
 
 ```bash
 sudo pacman -S --needed base-devel curl
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 git clone https://github.com/ae7hel/jalon && cd jalon
-./install.sh --local          # cargo build --release, install it, add the completion
+./install.sh                  # cargo build --release, install it, add the completion
 jalon --version
 ```
 
-`./install.sh --local` builds this clone, installs `target/release/jalon` into `~/.local/bin` and adds the completion of your shell, so `jalon` answers in every new shell of the machine. `--local --no-build` installs the build already in `target/release/` without recompiling, which is the fast loop while you work on the code.
+`./install.sh` builds this clone, installs `target/release/jalon` into `~/.local/bin` and adds the completion of your shell, so `jalon` answers in every new shell of the machine. `--no-build` installs the build already in `target/release/` without recompiling, which is the fast loop while you work on the code.
 
 The manual steps do the same on any Linux or macOS machine with a stable toolchain:
 
@@ -110,8 +110,8 @@ jalon help                  # every command
 jalon help add task         # the options of a command
 jalon add task --help       # the same text
 jalon completions fish > ~/.config/fish/completions/jalon.fish
-jalon update --check        # is a newer release published?
-jalon update                # install it, through install.sh
+jalon update --check        # print the installed version and the update path
+jalon update                # print how to update from source
 ```
 
 Every command accepts `--json`, before or after the command name.

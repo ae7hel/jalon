@@ -11,8 +11,7 @@ new session resumes from a short brief. It is one Rust executable,
 `jalon`, with the Relate graph database embedded as a library. The state
 lives in one file, `.jalon/graph.rl`. It runs on Linux and macOS.
 
-No server, no network access except `jalon update` and `install.sh`, no
-`relate` program required.
+No server, no network access at all, no `relate` program required.
 
 ## 2. Architecture
 
@@ -51,26 +50,22 @@ flowchart LR
 - `src/output.rs` is the only place that prints.
 
 Relate is linked into the executable as a library. `relate serve`, Bolt,
-HTTP and MCP are never used. The only network access is `jalon update`
-and `install.sh`, which run the system `curl`.
+HTTP and MCP are never used, and neither `jalon update` nor `install.sh`
+reaches the network: updates are installed from source.
 
 ## 3. Installation
 
-### From a release
+### From source
+
+There are no release assets yet. Build this clone and install it:
 
 ```sh
-curl -fsSL https://github.com/<owner>/jalon/releases/latest/download/install.sh | sh
-```
-
-Or run the bundled script:
-
-```sh
-./install.sh          # release asset, checksum verified
-./install.sh --local  # build this clone and install it
+./install.sh              # cargo build --release, install, add the completion
+./install.sh --no-build   # install target/release/jalon as it is
 ./install.sh --uninstall
 ```
 
-### From source
+Or by hand:
 
 ```sh
 rustup toolchain install stable   # Rust 1.99 minimum
@@ -225,7 +220,7 @@ Times are integers: milliseconds since epoch, UTC.
 | --- | --- |
 | `help [COMMAND...]` | Help. |
 | `completions SHELL` | Completion script (bash/zsh/fish). |
-| `update` | Update via the official installer. |
+| `update` | Print how to update from source. |
 
 ## 7. The brief
 

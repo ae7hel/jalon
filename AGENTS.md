@@ -21,7 +21,7 @@ These rules have no exception. A change that breaks one is rejected.
 
 ### Embedding
 
-- **H1.** Jalon uses Relate only as the Rust library `relate`, linked into the executable. Never start the `relate` program, never use `relate serve`, Bolt, HTTP or MCP. The store never reaches the network. The only network access is `jalon update` and `install.sh`, which run the system `curl` on the official release; no HTTP client is linked. No code path may run `Command::new("relate")`.
+- **H1.** Jalon uses Relate only as the Rust library `relate`, linked into the executable. Never start the `relate` program, never use `relate serve`, Bolt, HTTP or MCP. The store never reaches the network: `jalon update` only prints, and `install.sh` builds a local clone. No HTTP client is linked and nothing calls `curl`. No code path may run `Command::new("relate")`.
 - **H2.** The store is one file, `.jalon/graph.rl`. Never use a directory store.
 - **H3.** Every command takes the lock on `.jalon/lock`, or on `<store>.lock` for a store named by `--store` or `JALON_STORE` (SPEC 3.4), before it opens the store and releases it after it closes the store (SPEC 3.6). `jalon run` never holds the lock while its child process runs (SPEC 7.1).
 
@@ -109,7 +109,7 @@ jalon/
 ├── DOCS.md                    Deeper guide: architecture, commands, hooks
 ├── CHANGELOG.md               One section per released version, SemVer
 ├── LICENSE                    MIT
-├── install.sh                 Installer: release asset with sha256, `--local` build, `--uninstall`, completion injection
+├── install.sh                 Installer: local build, `--no-build`, `--uninstall`, completion injection
 ├── Cargo.toml                 Crate `jalon` (library and binary); the dependencies of DEPENDENCIES.md
 ├── Cargo.lock                 Committed; pins the `relate` version
 ├── rust-toolchain.toml        Stable channel, minimum Rust 1.99 (the minimum of `relate` 1.6)
@@ -123,7 +123,7 @@ jalon/
 │   ├── session.rs             Session resolution (SPEC 6.2)
 │   ├── brief.rs               Brief building and rendering (SPEC 8)
 │   ├── completions.rs         bash, zsh and fish completion scripts (SPEC 9.11)
-│   ├── update.rs              `jalon update`, through the official installer (SPEC 9.11)
+│   ├── update.rs              `jalon update`, print only (SPEC 9.11)
 │   ├── agent_block.rs         The text installed by `init --agent-file` (SPEC 10.2)
 │   ├── store/
 │   │   ├── mod.rs             Discovery, open and close, backup, restore, export, migration
@@ -160,7 +160,7 @@ jalon/
 │   ├── cli.rs                 Every command of SPEC 9 runs at least once
 │   ├── json.rs                Global `--json` on every command
 │   ├── security.rs            Query injection, paths, invalid values
-│   ├── install.rs             install.sh and `jalon update` on local assets
+│   ├── install.rs             install.sh on a local checkout and `jalon update`
 │   ├── readme.rs              README follows the template (section 9)
 │   └── dependencies.rs        Cargo.toml matches DEPENDENCIES.md (section 8)
 └── demo/
@@ -284,7 +284,7 @@ Semantic Versioning, in `Cargo.toml`, in `CHANGELOG.md` and in the tag.
 - The tag is annotated and unique: `git tag -a v0.3.0 -m "Jalon 0.3.0"`. Never move or delete a published tag.
 - While `MAJOR` is `0`, a `MINOR` bump may break a store or a documented interface; a `PATCH` bump is a fix only. `1.0.0` is reached only when SPEC 1 to 12 are implemented, the checks are green on the four targets, the demo store is rebuilt and verified, and at least one full session has run on a second platform by someone other than the author.
 - The schema version of SPEC 3.9 is not the crate version and moves only with a migration.
-- `jalon --version` prints the crate version; `install.sh` reads the newest `v*` tag.
+- `jalon --version` prints the crate version; `install.sh` installs the build of the clone it sits in, and `jalon update` only prints how to update from source.
 
 ## 7. Tests
 
@@ -370,7 +370,7 @@ The hackathon wording to satisfy: "Your README must answer one question directly
 | `# Jalon` and the pitch | The heading is `# Jalon`. The pitch is one line, for example: "Jalon keeps the state of your agents' work in one graph file, so a new session resumes in seconds after a cut." |
 | `## Use case` | The three problems (power and connection cuts, model switching, orphan processes) in a few lines. Then the relationships that matter and what each one gives: `DEPENDS_ON` gives blocked and ready tasks and the unblock count; `BASED_ON` and `SUPERSEDES` give the decisions in force and the doubtful items; `SERVES` and `CREATED` give the owner of each process and so the orphans; `TOUCHES` links work to files; `SUBTASK_OF` gives the breakdown of a task |
 | `## How it uses Relate` | `- Mode: single file`. `- Why this mode:` one file `.jalon/graph.rl` is portable (committed, copied or shared with `jalon export`), survives a cut (fsync'd write-ahead log), can be inspected by anyone, and needs no server; a directory spreads the state over many files; memory loses it at exit. `- What the graph models:` the node types and relationships of SPEC 4, and the questions the graph answers. A sentence states that Relate is embedded in the `jalon` executable as a library and that the `relate` program is not needed |
-| `## Setup and run` | Prerequisites (Linux or macOS; the development machines are Arch Linux, so that is the only platform the README claims as tested). The `curl` install from the release assets, the completion, `jalon update`, and the build from source for another machine (`rustup`, `cargo build --release`). The commands to a first result: `jalon init`, `jalon start`, `jalon add task`, `jalon take`, `jalon done`, `jalon brief`. The command that shows the demo: `jalon --store demo/graph.rl brief` |
+| `## Setup and run` | Prerequisites (Linux or macOS; the development machines are Arch Linux, so that is the only platform the README claims as tested). The build from source (`rustup`, `cargo build --release`, `./install.sh`), the completion, and `jalon update`, which only prints how to update from source. The commands to a first result: `jalon init`, `jalon start`, `jalon add task`, `jalon take`, `jalon done`, `jalon brief`. The command that shows the demo: `jalon --store demo/graph.rl brief` |
 | `## Where the data lives` | `demo/graph.rl`, the committed demo store, and `.jalon/graph.rl` in any project after `jalon init`. How to inspect it |
 
 ### 9.4 Extra sections
@@ -416,7 +416,7 @@ Do the milestones in order. A milestone is finished only when its "Done when" li
 
 ### M0. Bootstrap
 
-- Create the crate `jalon` as a library with a thin binary, `rust-toolchain.toml`, `Cargo.toml` with exactly the dependencies of `DEPENDENCIES.md`, `LICENSE` (MIT), `.gitignore`, `.github/PULL_REQUEST_TEMPLATE.md`, and the workflows `ci.yml` and `release.yml`.
+- Create the crate `jalon` as a library with a thin binary, `rust-toolchain.toml`, `Cargo.toml` with exactly the dependencies of `DEPENDENCIES.md`, `LICENSE` (MIT), `.gitignore`, `install.sh` and the repository tests. No CI workflow is configured at the moment.
 - Create `README.md` with the five template sections, each already true for an empty project, and `tests/readme.rs` and `tests/dependencies.rs`.
 - Create the branches `main` and `dev`.
 - `ci.yml` runs `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` on four targets, each on a native runner: Linux x86_64, Linux aarch64, macOS aarch64, macOS x86_64.
@@ -471,8 +471,8 @@ Do the milestones in order. A milestone is finished only when its "Done when" li
 
 ### M10. Conformance and release (SPEC 11, 12)
 
-- Every criterion of SPEC 11 has its test and passes on the four targets. `release.yml` builds `jalon` on a native runner of each target and attaches the four executables and their checksums to a GitHub release.
-- Done when CI is green on the four targets and a tagged release carries four executables.
+- Every criterion of SPEC 11 has its test and passes on the four targets.
+- Done when the tests are green on the four targets. No release assets are published: `install.sh` builds a local clone.
 
 ### M11. Delivery
 
@@ -500,7 +500,7 @@ cargo test --lib                             # unit tests
 cargo test --test concurrency                # one integration test file
 cargo test --test readme --test dependencies # repository checks
 cargo test --test cli --test json --test security --test install # commands, JSON, hardening, installer
-./install.sh --local                        # build this clone, install it and its completion
+./install.sh                               # build this clone, install it and its completion
 ./install.sh --uninstall                     # remove the executable and the completion
 sh -n install.sh                             # installer syntax
 cargo fmt --all                              # format
