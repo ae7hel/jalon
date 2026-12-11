@@ -28,6 +28,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   builds a local clone, and `jalon update` only prints how to update from
   source.
 
+## [0.3.2] - 2026-12-11
+
+Patch release: no interface changed. It fixes `jalon help` and removes the
+claims that the code could not back from the documentation.
+
+### Fixed
+
+- `jalon help` accepts `--store` and `--json` like every other command
+  (SPEC 9.1). It was a subcommand of the argument parser, so it rejected
+  both options; it is now a real command, answered without opening a store.
+- `jalon help <unknown>` exits 2 with `error: no command named '<name>'`
+  instead of printing the general help.
+
+### Changed
+
+- `README.md`, `DOCS.md` and `AGENTS.md` state what was verified and what
+  was not: no CI runs, the only tested platform is Arch Linux (x86_64), 21
+  of the 23 SPEC 11 criteria have a test, and the missing ones are listed.
+
 ## [0.3.1] - 2026-12-11
 
 Patch release: no interface changed, only behavior that the specification
