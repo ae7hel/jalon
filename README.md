@@ -30,20 +30,9 @@ The words `ready`, `blocked`, `doubtful`, `superseded`, `orphan` and `interrupte
 
 ## Setup and run
 
-Jalon is developed and tested on **Arch Linux (x86_64)** only. macOS and other Linux distributions are supported by the design, and the CI builds them, but the author has not run them: report what you find on another system.
+Jalon is developed and tested on **Arch Linux (x86_64)** only. macOS and other Linux distributions are supported by the design, but the author has not run them: report what you find on another system.
 
-### Install from the release assets
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/ae7hel/jalon/main/install.sh | sh
-jalon --version
-```
-
-`install.sh` reads `uname` to pick the asset of the platform, downloads `jalon-<target>` and `jalon-<target>.sha256` from the latest release, refuses a checksum mismatch, installs the executable into `~/.local/bin` and adds the completion of `bash`, `zsh` or `fish` to the profile. Run the same line again, or `jalon update`, to upgrade. If you prefer to read a script before running it, download `install.sh`, read it, then run `sh install.sh`; `--help`, `--install-dir DIR`, `--version TAG` and `--no-completion` are documented there.
-
-### Build it on your own machine
-
-Rust is not needed to use Jalon: the release assets above are prebuilt. Build only to modify the code, or on a platform without a release asset. The only requirements are Rust 1.99 or newer (the minimum of `relate` 1.6), a C library and `curl` for the installer. On Arch Linux:
+Jalon is built from source: there are no prebuilt release assets yet. The only requirements are Rust 1.99 or newer (the minimum of `relate` 1.6), a C library and `curl` for the installer. On Arch Linux:
 
 ```bash
 sudo pacman -S --needed base-devel curl
@@ -69,7 +58,6 @@ Nothing is compiled for another platform: build on the machine that runs Jalon.
 
 ```bash
 ./install.sh --uninstall                                                          # from the clone
-curl -fsSL https://raw.githubusercontent.com/ae7hel/jalon/main/install.sh | sh -s -- --uninstall   # from the release
 ```
 
 It removes `~/.local/bin/jalon` and the `jalon` completion block from `~/.bashrc` or `~/.zshrc`, or the completion file of `fish`, and nothing else. No store is touched: `.jalon/graph.rl` stays in each project and `demo/graph.rl` stays in this repository. Pass `--install-dir DIR` when Jalon was installed elsewhere, and delete a project's `.jalon/` by hand when its state is not wanted any more.
