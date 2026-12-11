@@ -753,7 +753,7 @@ A build conforms to this specification when every criterion below holds on each 
 
 | Item | Requirement |
 | --- | --- |
-| Language | Rust, stable toolchain, minimum version 1.99, the minimum of the `relate` crate (1.6). `rust-toolchain.toml` pins the `stable` channel; CI uses the current stable |
+| Language | Rust, stable toolchain, minimum version 1.99, the minimum of the `relate` crate (1.6). `rust-toolchain.toml` pins the `stable` channel |
 | Platforms | Linux and macOS, each on x86_64 and aarch64. On Windows, Jalon runs under WSL |
 | Database | The `relate` crate from crates.io, version 1.6, used through its library interface only (section 3.1). The exact version is pinned in `Cargo.lock` |
 | Queries | Cypher, with every value passed as a bound parameter. No value is ever concatenated into query text |
