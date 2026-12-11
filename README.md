@@ -16,6 +16,12 @@ The relationships that matter:
 - `TOUCHES` links work to the files it concerns.
 - `SUBTASK_OF` gives the breakdown of a task.
 
+### Stored and computed
+
+The store holds facts only: task `status` (`todo`, `in_progress`, `done`, `cancelled`), decision `status` (`open`, `decided`, `rejected`), process `status` (`running`, `exited`, `killed`, `lost` — `lost` is written by `reconcile` when a process disappeared without an exit record), `claimed_by`, `archived`, the notes and the events.
+
+The words `ready`, `blocked`, `doubtful`, `superseded`, `orphan` and `interrupted` are computed from the graph each time a command runs. Nothing writes them to a node, so they cannot go stale and there is no maintenance pass to run. A query with the `relate` CLI sees the stored facts; the computed labels appear only through Jalon.
+
 ## How it uses Relate
 
 - Mode: single file
@@ -235,6 +241,8 @@ cargo test --test cli --test json --test security --test install
 ```
 
 The layout, the milestones, the hard rules and the git workflow are in `AGENTS.md`; the behaviour is specified in `SPEC.md`; the dependencies are listed in `DEPENDENCIES.md`.
+
+Releases use Semantic Versioning: `CHANGELOG.md` records each version, `Cargo.toml` carries it, and an annotated `vMAJOR.MINOR.PATCH` tag marks it on `main`.
 
 To keep an agent from forgetting the rules, a repository can fail CI when `AGENTS.md` (or the file passed to `--agent-file`) no longer contains the `<!-- jalon:begin -->` and `<!-- jalon:end -->` markers; `jalon doctor` reports the same check as `agent rules`.
 

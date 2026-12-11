@@ -125,6 +125,27 @@ and events are then not maintained; inspect with `--read-only`.
 
 Nodes: `Task`, `Decision`, `Process`, `Session`, `File`, `Event`, `Meta`.
 
+### Stored and computed
+
+Only the properties of SPEC 4.3 are stored. Everything a user reads as a
+state word is either one of them or derived:
+
+| Word | Stored? | Where it comes from |
+| --- | --- | --- |
+| `todo`, `in_progress`, `done`, `cancelled` | yes, `Task.status` | transitions of SPEC 5.3 |
+| `open`, `decided`, `rejected` | yes, `Decision.status` | transitions of SPEC 5.3 |
+| `running`, `exited`, `killed`, `lost` | yes, `Process.status` | the wrapper, or `reconcile` for `lost` |
+| `active`, `ended` | yes, `Session.status` | `start` and `end` |
+| `ready`, `blocked` | no | computed from `status`, `archived` and `DEPENDS_ON` |
+| `superseded` | no | computed from an incoming `SUPERSEDES` on a `decided` decision |
+| `doubtful` | no | computed by following `BASED_ON` to a rejected or superseded decision |
+| `orphan` | no | computed from `running`, the live PID, `detached` and the owning session's `interrupted` state |
+| `interrupted` | no | computed from `active` and `last_activity` against `JALON_STALE_MINUTES` |
+
+A write from the `relate` CLI can therefore change `ready` or `doubtful`
+without any event: those are Jalon's reading of the graph, not columns.
+The stored values keep the history, and the events record how they moved.
+
 Relationships: `DEPENDS_ON`, `SUBTASK_OF`, `BASED_ON`, `SUPERSEDES`,
 `SERVES`, `TOUCHES`, `CREATED`.
 

@@ -107,6 +107,7 @@ jalon/
 ├── DEPENDENCIES.md            Register of dependencies and proposals (section 8)
 ├── README.md                  Public documentation, owned by the agents (section 9)
 ├── DOCS.md                    Deeper guide: architecture, commands, hooks
+├── CHANGELOG.md               One section per released version, SemVer
 ├── LICENSE                    MIT
 ├── install.sh                 Installer: release asset with sha256, `--local` build, `--uninstall`, completion injection
 ├── Cargo.toml                 Crate `jalon` (library and binary); the dependencies of DEPENDENCIES.md
@@ -265,7 +266,7 @@ None, or the quoted SPEC lines.
 
 ### 6.4 Releases and fixes
 
-- When the milestones to ship are merged and CI is green on `dev`, the owner opens a pull request `dev` into `main`, merges it with a merge commit, and tags `main` with `vMAJOR.MINOR.PATCH`. The tag triggers `release.yml`.
+- When the milestones to ship are merged and CI is green on `dev`, the owner opens a pull request `dev` into `main`, merges it with a merge commit, and tags `main` with an annotated `vMAJOR.MINOR.PATCH`. The tag triggers `release.yml`. The number follows section 6.6; `Cargo.toml`, `CHANGELOG.md` and the tag always agree.
 - A defect found on `main` is fixed on `fix/<name>` created from `main`, merged into `main` by the owner, then merged into `dev` by a pull request.
 
 ### 6.5 Repository settings (done by a human)
@@ -273,6 +274,21 @@ None, or the quoted SPEC lines.
 - `main` and `dev` are protected: a pull request is required, the checks of `ci.yml` on the four targets are required, force-push and deletion are forbidden.
 - `dev` accepts squash merges only; `main` accepts merge commits only.
 - Merged branches are deleted automatically.
+
+### 6.6 Versioning
+
+Semantic Versioning, in `Cargo.toml`, in `CHANGELOG.md` and in the tag.
+
+| Change | Number |
+| --- | --- |
+| A store that no longer opens, a renamed or removed command, option, output format, error code or exit code | MAJOR |
+| A new command, option, relationship use, brief section, always compatible | MINOR |
+| A fix with no change to a documented interface | PATCH |
+
+- A release is one commit that bumps the version and adds its `CHANGELOG.md` section, merged `dev` into `main` with a merge commit, then tagged on `main`.
+- The tag is annotated and unique: `git tag -a v1.0.0 -m "Jalon 1.0.0"`. Never move or delete a published tag.
+- The schema version of SPEC 3.9 is not the crate version and moves only with a migration.
+- `jalon --version` prints the crate version; `install.sh` reads the newest `v*` tag.
 
 ## 7. Tests
 
