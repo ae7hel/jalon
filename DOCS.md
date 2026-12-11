@@ -9,7 +9,8 @@ Jalon is a command-line tool in which coding agents and developers record
 the state of a software project (tasks, decisions, processes) so that a
 new session resumes from a short brief. It is one Rust executable,
 `jalon`, with the Relate graph database embedded as a library. The state
-lives in one file, `.jalon/graph.rl`. It runs on Linux and macOS.
+lives in one file, `.jalon/graph.rl`. It targets Linux and macOS; only
+Arch Linux (x86_64) has been run so far (section 13).
 
 No server, no network access at all, no `relate` program required.
 
@@ -73,7 +74,7 @@ cargo build --release
 cp target/release/jalon ~/.local/bin/
 ```
 
-Completions are installed into bash/zsh/fish profiles by `install.sh`.
+`install.sh` adds the completion block to the `bash` or `zsh` profile, and writes the `fish` completion file.
 
 ## 4. Store and files
 
@@ -411,6 +412,12 @@ cargo test
 
 Branches: `main` (released), `dev` (integration), `feat/*`, `fix/*`,
 `test/*`, `docs/*`, `chore/*`. See `AGENTS.md` for the full workflow.
+
+Status: verified on Arch Linux (x86_64) only; macOS and aarch64 are
+untested. No CI workflow is configured, so the three commands above run
+locally. Automated coverage of SPEC 11 is partial: S2 and B1 have no test,
+P1 covers one of its six rows, and C4 repeats 40 SIGKILL iterations where
+the criterion asks for 200.
 
 ## 14. License
 

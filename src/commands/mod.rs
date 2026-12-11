@@ -150,6 +150,39 @@ impl Ctx {
     }
 }
 
+/// Prints the help of the command named by the path, or the general help
+/// (SPEC 9.11). `--store` and `--json` are accepted and change nothing.
+fn print_help(path: &[String]) -> Result<(), AppError> {
+    use clap::CommandFactory;
+
+    let mut target = Cli::command();
+    for name in path {
+        target = match target.find_subcommand(name) {
+            Some(sub) => sub.clone(),
+            None => {
+                return Err(AppError::usage(
+                    format!("no command named '{}'", path.join(" ")),
+                    "run `jalon help` to list every command",
+                ))
+            }
+        };
+    }
+    let mut bin = "jalon".to_string();
+    for name in path {
+        bin.push(' ');
+        bin.push_str(name);
+    }
+    match target.bin_name(bin).print_help() {
+        Ok(()) => Ok(()),
+        // `jalon help | head` closes the pipe: that is not an error (SPEC 9.1).
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+        Err(_) => Err(AppError::usage(
+            "the help could not be printed",
+            "retry the command",
+        )),
+    }
+}
+
 pub fn lock_timeout_ms() -> u64 {
     std::env::var("JALON_LOCK_TIMEOUT_MS")
         .ok()
@@ -216,6 +249,9 @@ pub fn dispatch(cli: Cli) -> Result<(), AppError> {
         }
         Command::Update { check } => {
             return crate::update::run(*check);
+        }
+        Command::Help { command } => {
+            return print_help(command);
         }
         Command::Run {
             task,
@@ -316,6 +352,7 @@ fn run(ctx: &mut Ctx, command: Command) -> Result<(), AppError> {
         Command::Restore => Ok(()),
         Command::Completions { .. } => Ok(()),
         Command::Update { .. } => Ok(()),
+        Command::Help { .. } => Ok(()),
         Command::Start(args) => session_cmds::start(ctx, args),
         Command::Brief {
             small,

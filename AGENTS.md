@@ -256,7 +256,7 @@ Commands run and their result.
 None, or the quoted SPEC lines.
 ```
 
-- CI must be green on all four targets before a human merges. A pull request that touches a hard rule of section 2 is closed.
+- The local checks of section 7.4 must pass before a human merges. A pull request that touches a hard rule of section 2 is closed.
 - If your branch conflicts with `dev` outside the files of your task, stop and report it instead of resolving it.
 
 ### 6.4 Releases and fixes
@@ -293,16 +293,16 @@ Semantic Versioning, in `Cargo.toml`, in `CHANGELOG.md` and in the tag.
 | Layer | Where | What it checks | Command |
 | --- | --- | --- | --- |
 | Unit | `#[cfg(test)] mod tests` at the bottom of each file in `src/` | Pure logic with no store and no process: ids, path normalization, `WHEN` parsing, relative ages, transitions, cycle detection, computed states, ranking, brief and error rendering, the agent block text | `cargo test --lib` |
-| Integration | `tests/*.rs` | The criteria of SPEC 11, with the real executable and a real store | `cargo test --test <file>` |
+| Integration | `tests/*.rs` | The criteria of SPEC 11 that have a test (section 7.4 lists the gaps), with the real executable and a real store | `cargo test --test <file>` |
 | Repository | `tests/readme.rs`, `tests/dependencies.rs` | The README follows the template; `Cargo.toml` matches `DEPENDENCIES.md` | `cargo test --test readme --test dependencies` |
-| Platform | The CI matrix | Everything, on Linux x86_64, Linux aarch64, macOS aarch64, macOS x86_64 | CI |
+| Platform | Not configured | Nothing: only Linux x86_64 has been run, by the author | — |
 
 ### 7.2 What the unit tests cover
 
 - **Transitions.** For each row of SPEC 5.3, one test that the transition is accepted and one test per invalid starting state that it is refused.
 - **Computed states.** Each row of SPEC 5.2, including a `blocked` task that is already `in_progress`, and the boundary of `interrupted` at `JALON_STALE_MINUTES`.
 - **Relationships.** For each rule of SPEC 4.5, one accepting and one refusing case, including cycles of length 1, 2 and 3.
-- **Errors.** Every error code of SPEC 9.3 has a test that produces it, with its `error:` and `fix:` lines and its JSON form.
+- **Errors.** Each error code of SPEC 9.3 that has a test is checked with its `error:` and `fix:` lines and its JSON form. Several codes have no test yet; section 7.4 lists them.
 - **Boundaries.** Reconciliation tolerances: boot time at 59, 60 and 61 seconds; start time at 2, 3 and 4 seconds. Brief caps at the cap and at the cap plus one. `--limit` at 1 and 1000.
 - **Parsing and formatting.** `WHEN` values in every accepted form and every rejected form; titles of 0, 1, 120 and 121 characters; relative ages; path normalization with `.`, `..`, absolute paths and paths outside the root.
 - **Ranking.** Every tie-breaker of SPEC 5.6.
@@ -320,6 +320,8 @@ Semantic Versioning, in `Cargo.toml`, in `CHANGELOG.md` and in the tag.
 
 No CI workflow is configured in this repository at the moment: the checks run locally on the machine of the author. Before a pull request, run `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`. When a workflow is added again, it must run those three commands on the four targets: Linux x86_64, Linux aarch64, macOS aarch64 and macOS x86_64.
 
+Coverage gaps at the moment: S2 and B1 have no test, P1 covers one of its six rows, and C4 repeats 40 SIGKILL iterations where SPEC 11 asks for 200. Several error codes of SPEC 9.3 have no direct test either (`schema_unsupported`, `store_busy`, `no_session`, `several_sessions`, `wrong_type`, `open_child`, `not_archivable`, `outside_root`, `process_error`). No platform other than Linux x86_64 has been run.
+
 ## 8. Dependencies
 
 `DEPENDENCIES.md` is the only place where dependencies are listed, justified and discussed.
@@ -329,7 +331,7 @@ No CI workflow is configured in this repository at the moment: the checks run lo
 - To propose a dependency, open a pull request `docs/dep-<name>` that adds a proposal to the "Proposals" section of `DEPENDENCIES.md`, using its template. That pull request does not touch `Cargo.toml` or any code.
 - The owner decides. An accepted proposal is moved to the "Accepted" table; a refused one is moved to "Rejected" with its reason.
 - Only after acceptance does a second pull request add the crate to `Cargo.toml` and use it. Agents never run `cargo add`.
-- Upgrading a crate is a pull request `chore/deps-<name>` that runs `cargo update -p <name>`, states the reason, and passes CI on the four targets. Upgrading `relate` also needs the owner's approval.
+- Upgrading a crate is a pull request `chore/deps-<name>` that runs   `cargo update -p <name>`, states the reason, and passes the checks of section 7.4. Upgrading `relate` also needs the owner's approval.
 - Transitive dependencies are not listed.
 
 ## 9. README
@@ -419,8 +421,8 @@ Do the milestones in order. A milestone is finished only when its "Done when" li
 - Create the crate `jalon` as a library with a thin binary, `rust-toolchain.toml`, `Cargo.toml` with exactly the dependencies of `DEPENDENCIES.md`, `LICENSE` (MIT), `.gitignore`, `install.sh` and the repository tests. No CI workflow is configured at the moment.
 - Create `README.md` with the five template sections, each already true for an empty project, and `tests/readme.rs` and `tests/dependencies.rs`.
 - Create the branches `main` and `dev`.
-- `ci.yml` runs `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` on four targets, each on a native runner: Linux x86_64, Linux aarch64, macOS aarch64, macOS x86_64.
-- Done when CI is green on the four targets with an empty `main`, and the two repository tests pass.
+- The checks of section 7.4 run locally: `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`.
+- Done when those checks pass on an empty `main`, and the two repository tests pass.
 
 ### M1. Embedding spike (SPEC 3.1 to 3.3)
 

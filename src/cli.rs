@@ -8,6 +8,9 @@ use clap::{Args, Parser, Subcommand};
     version,
     // SPEC 9.1: --version belongs to every command, not only the top level.
     propagate_version = true,
+    // SPEC 9.1: --store, --json, --help and --version belong to `help` too, so
+    // it is a command of our own instead of clap's built-in subcommand.
+    disable_help_subcommand = true,
     about = "Keep the state of agent work in one graph file",
     after_help = "Run `jalon help <command>` or `jalon <command> --help` for the options of a command."
 )]
@@ -256,6 +259,11 @@ pub enum Command {
         /// Only report the installed version
         #[arg(long)]
         check: bool,
+    },
+    /// Print the help of a command
+    Help {
+        #[arg(value_name = "COMMAND")]
+        command: Vec<String>,
     },
 }
 
