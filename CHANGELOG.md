@@ -28,6 +28,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   builds a local clone, and `jalon update` only prints how to update from
   source.
 
+## [Unreleased]
+
+### Fixed
+
+- The overflow lines of the brief start with `+` for `DECIDED`, `OPEN` and
+  `REJECTED` as well, as SPEC 8.1 requires; only `READY` and the other task
+  sections printed the sign.
+
 ## [0.3.2] - 2026-12-11
 
 Patch release: no interface changed. It fixes `jalon help` and removes the

@@ -228,7 +228,7 @@ jalon file src/foo.rs        # everything that touches a file
 - `./demo/seed.sh` was replayed on Linux x86_64 and produces the committed demo counts (8 tasks, 4 decisions, 28 events). The committed file is not rebuilt on every run.
 - Verified on **Arch Linux (x86_64)** only. macOS and aarch64 are untested, so the SPEC 11 criteria are claims for those platforms, not results.
 - No CI workflow is configured: the GitHub account cannot start one, and the checks run locally with the commands below.
-- Automated coverage of SPEC 11 is partial: 21 of the 23 criteria have a test; S2 and B1 have none; P1 covers one of its six rows; C4 repeats 40 SIGKILL iterations where the criterion asks for 200. Several error codes of SPEC 9.3 have no direct test either; `AGENTS.md` section 7.4 lists the gaps.
+- Automated coverage of SPEC 11 is complete: each of the 23 criteria has a test, and every error code of SPEC 9.3 has a direct one. B1 keeps its 500 ms on an optimized binary (`cargo test --release --test brief b1`); a debug build runs Relate unoptimized, so there the test allows 2000 ms.
 
 ## Development
 

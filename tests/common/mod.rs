@@ -152,6 +152,14 @@ pub fn wait_until<F: Fn() -> bool>(timeout_ms: u64, check: F) -> bool {
     false
 }
 
+/// Sends SIGKILL to a pid, for cleanup when the store no longer owns it.
+pub fn hard_kill(pid: i64) {
+    std::process::Command::new("kill")
+        .args(["-9", &pid.to_string()])
+        .status()
+        .expect("kill");
+}
+
 /// The pid of a `list --type process` line. A process whose pid is not
 /// recorded yet has `pid 0`, which must never reach `kill` (pid 0 addresses
 /// the caller's own process group).
@@ -329,6 +337,42 @@ impl JsonParser<'_> {
             }
         }
     }
+}
+
+/// Rewrites one integer property of a Process node through the embedded
+/// library: no command edits a stored start time or boot time, and the
+/// reconciliation rows of SPEC 7.2 need those values to be wrong.
+fn set_process_int(p: &Project, id: &str, query: &str, value: i64) {
+    let path = p.dir.join(".jalon").join("graph.rl");
+    let store = jalon::store::Store::discover(Some(path.to_string_lossy().to_string()))
+        .expect("discover the store");
+    let mut db = store.open().expect("open the store");
+    let mut params = jalon::store::query::params();
+    jalon::store::query::put_str(&mut params, "id", id);
+    jalon::store::query::put_int(&mut params, "value", value);
+    db.conn
+        .query_with_params(query, params)
+        .expect("rewrite the property");
+}
+
+/// Pretends the machine restarted (SPEC 7.2 row 1).
+pub fn set_boot_time(p: &Project, id: &str, value: i64) {
+    set_process_int(
+        p,
+        id,
+        "MATCH (n:Process {id: $id}) SET n.boot_time = $value",
+        value,
+    );
+}
+
+/// Pretends the PID was reused by another program (SPEC 7.2 row 3).
+pub fn set_proc_start(p: &Project, id: &str, value: i64) {
+    set_process_int(
+        p,
+        id,
+        "MATCH (n:Process {id: $id}) SET n.proc_start = $value",
+        value,
+    );
 }
 
 pub fn uuid_free_name(prefix: &str) -> String {

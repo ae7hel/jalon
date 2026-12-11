@@ -415,9 +415,10 @@ Branches: `main` (released), `dev` (integration), `feat/*`, `fix/*`,
 
 Status: verified on Arch Linux (x86_64) only; macOS and aarch64 are
 untested. No CI workflow is configured, so the three commands above run
-locally. Automated coverage of SPEC 11 is partial: S2 and B1 have no test,
-P1 covers one of its six rows, and C4 repeats 40 SIGKILL iterations where
-the criterion asks for 200.
+locally. Every criterion of SPEC 11 and every error code of SPEC 9.3 has a
+test. B1 measures its 500 ms on an optimized binary, so run it with
+`cargo test --release --test brief b1`: a debug build runs Relate
+unoptimized and gets a 2000 ms budget instead.
 
 ## 14. License
 
