@@ -13,6 +13,20 @@ fn every_command_runs() {
     // Help, version and completions need no store.
     let version = p.ok(&["--version"]);
     assert!(version.contains("jalon"), "{version}");
+    // SPEC 9.1: --version is an option of every command, including the ones
+    // that live under `add`.
+    for command in ["info", "add", "list"] {
+        let version = p.ok(&[command, "--version"]);
+        assert!(
+            version.contains("jalon"),
+            "jalon {command} --version: {version}"
+        );
+    }
+    let version = p.ok(&["add", "task", "--version"]);
+    assert!(
+        version.contains("jalon"),
+        "jalon add task --version: {version}"
+    );
     let help = p.ok(&["--help"]);
     for command in [
         "init",

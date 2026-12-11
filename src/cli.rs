@@ -6,6 +6,8 @@ use clap::{Args, Parser, Subcommand};
 #[command(
     name = "jalon",
     version,
+    // SPEC 9.1: --version belongs to every command, not only the top level.
+    propagate_version = true,
     about = "Keep the state of agent work in one graph file",
     after_help = "Run `jalon help <command>` or `jalon <command> --help` for the options of a command."
 )]
