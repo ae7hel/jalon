@@ -70,6 +70,12 @@ fn every_command_runs() {
     assert!(p.ok(&["help", "add"]).contains("task"));
     assert!(p.ok(&["help", "add", "task"]).contains("--depends-on"));
     assert!(p.ok(&["add", "task", "--help"]).contains("--priority"));
+    // SPEC 9.1: --store and --json belong to `help` too, and need no store.
+    assert!(p.ok(&["help", "--json"]).contains("Usage: jalon"));
+    assert!(p
+        .ok(&["help", "--store", "/nonexistent/graph.rl"])
+        .contains("Usage: jalon"));
+    assert_eq!(p.fail(&["help", "no-such-command"]).status.code(), Some(2));
     for shell in ["bash", "zsh", "fish"] {
         let script = p.ok(&["completions", shell]);
         assert!(script.contains("jalon"), "{shell} script is empty");
