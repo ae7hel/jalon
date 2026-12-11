@@ -131,7 +131,14 @@ jalon --store demo/graph.rl list --all
 
 The persistent store of a project is `.jalon/graph.rl`, created by `jalon init`. It is a standard Relate single-file store: the write-ahead log, the snapshot and the catalog in one file. Its siblings are `.jalon/graph.rl.bak` (written by `jalon end`), `.jalon/graph.rl.corrupt` (kept by `jalon restore`), `.jalon/lock` and `.jalon/logs/`.
 
-The store committed in this repository is `demo/graph.rl`, used by the demo commands above. It is a single file a judge can inspect: copy it, open it with `jalon --store demo/graph.rl show <id>`, or export it again. With `--store` or `JALON_STORE`, Jalon writes the lock, the backup and the logs next to that store instead.
+The store committed in this repository is `demo/graph.rl`, used by the demo commands above.
+
+The file is a standard Relate single-file store, not a Jalon format. The official `relate` CLI opens it, so a judge can inspect the graph without Jalon at all. Install it once with `curl -sSfL https://relatedb.ai/install.sh | bash`, then:
+
+```bash
+relate --database demo/graph.rl --read-only "MATCH (t:Task) RETURN count(t) AS tasks"
+relate --database demo/graph.rl --read-only "MATCH (d:Decision) RETURN d.id, d.title, d.status ORDER BY d.id"
+``` With `--store` or `JALON_STORE`, Jalon writes the lock, the backup and the logs next to that store instead.
 
 ## Make the agent use it
 

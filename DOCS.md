@@ -103,6 +103,24 @@ Discovery (SPEC 3.5): `.jalon/` in the current directory or any parent.
 
 Exit codes: 0 success, 1 refused, 2 usage, 3 store problem, 4 store busy.
 
+### Inspecting the store without Jalon
+
+The store is a plain Relate single-file bundle (`.rl`), so the official CLI
+reads it directly. The version of the CLI and of the embedded library agree
+when both are 1.6.
+
+```sh
+relate --database demo/graph.rl --read-only \
+  "MATCH (t:Task)-[:DEPENDS_ON]->(d) RETURN t.id, d.id"
+relate --database demo/graph.rl --read-only \
+  "MATCH (n:Event) RETURN count(n) AS events"
+```
+
+Jalon does not add a private header or a sidecar index: the labels,
+relationship types and property names of SPEC 4 are the whole schema. A
+write from the CLI is possible on a closed store, but Jalon's constraints
+and events are then not maintained; inspect with `--read-only`.
+
 ## 5. Data model (SPEC 4)
 
 Nodes: `Task`, `Decision`, `Process`, `Session`, `File`, `Event`, `Meta`.
