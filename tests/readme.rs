@@ -25,6 +25,6 @@ fn readme_has_the_five_headings_in_order() {
 fn readme_answers_the_mode_question() {
     let readme = fs::read_to_string("README.md").expect("README.md");
     assert!(readme.contains("- Mode: single file"));
-    assert!(!readme.contains("demo/graph.rl"));
+    assert!(readme.contains("demo/graph.rl"));
     assert!(readme.contains(".jalon/graph.rl"));
 }

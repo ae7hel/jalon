@@ -34,7 +34,10 @@ pub enum Command {
     /// Print facts about the store
     Info,
     /// Check the store and report
-    Doctor,
+    Doctor {
+        #[arg(long = "agent-file", value_name = "PATH")]
+        agent_file: Option<String>,
+    },
     /// Write a clean copy of the store
     Export { file: String },
     /// Replace the store with its backup
@@ -317,6 +320,8 @@ pub struct SetArgs {
     pub priority: Option<i64>,
     #[arg(long, value_name = "TEXT")]
     pub note: Option<String>,
+    #[arg(long = "files", value_name = "PATHS")]
+    pub files: Option<String>,
     #[arg(long, value_name = "ID")]
     pub session: Option<String>,
 }

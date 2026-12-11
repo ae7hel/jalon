@@ -9,7 +9,7 @@ use crate::commands::{
 use crate::error::AppError;
 use crate::model::rules::{check_task, task_is_closed, TaskOp};
 use crate::model::{ids, TaskRec};
-use crate::output::ok_line;
+use crate::output::{self, ok_line};
 use crate::store::query;
 use crate::store::schema;
 
@@ -106,16 +106,23 @@ pub fn add(ctx: &mut Ctx, kind: AddKind) -> Result<(), AppError> {
     }
     ctx.touch()?;
     ok_line("added", &id);
+    if paths.is_empty() && deps.is_empty() {
+        output::hint(&format!("no files linked; jalon set {id} --files <path>"));
+    }
     Ok(())
 }
 
 pub fn set(ctx: &mut Ctx, args: SetArgs) -> Result<(), AppError> {
     let writer = session_id(ctx, args.session.as_deref())?;
-    if args.title.is_none() && args.body.is_none() && args.priority.is_none() && args.note.is_none()
+    if args.title.is_none()
+        && args.body.is_none()
+        && args.priority.is_none()
+        && args.note.is_none()
+        && args.files.is_none()
     {
         return Err(AppError::usage(
-            "`set` needs at least one of --title, --body, --priority, --note",
-            "run `jalon set ID --title \"...\"`",
+            "`set` needs at least one of --title, --body, --priority, --note, --files",
+            "run `jalon set ID --files src/a.rs,src/b.rs`",
         ));
     }
     if let Some(t) = ctx.snap.task(&args.id).cloned() {
@@ -161,10 +168,17 @@ pub fn set(ctx: &mut Ctx, args: SetArgs) -> Result<(), AppError> {
             ctx.exec(Q_NOTE, p)?;
             changed.push("progress_note");
         }
+        if let Some(files) = &args.files {
+            let paths = crate::commands::normalize_paths(&ctx.store.root, files)?;
+            for path in &paths {
+                touch_file(ctx, &t.id, path)?;
+            }
+            changed.push("files");
+        }
         if changed.is_empty() {
             return Err(AppError::usage(
                 "no option to change was given",
-                "use --title, --body, --priority or --note",
+                "use --title, --body, --priority, --note or --files",
             ));
         }
         ctx.event_as("edited", &t.id, &writer, &changed.join(", "))?;
@@ -183,10 +197,10 @@ pub fn set(ctx: &mut Ctx, args: SetArgs) -> Result<(), AppError> {
                 format!("jalon supersede {} \"<new title>\" --reason \"...\"", d.id),
             ));
         }
-        if args.priority.is_some() || args.note.is_some() {
+        if args.priority.is_some() || args.note.is_some() || args.files.is_some() {
             return Err(AppError::refused(
                 "wrong_type",
-                "a decision has no priority and no progress note",
+                "a decision has no priority, progress note or files",
                 "use --title and --body on a decision",
             ));
         }
