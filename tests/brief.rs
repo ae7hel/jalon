@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::Project;
+use common::{id_from, Project};
 
 #[test]
 fn b2_doubtful_marker_appears_after_a_supersede() {
@@ -26,6 +26,19 @@ fn b2_doubtful_task_shows_in_json() {
     p.ok(&["supersede", &d, "New", "--reason", "second"]);
     let json = p.ok(&["brief", "--json"]);
     assert!(json.contains("\"doubtful\":\""), "{json}");
+}
+
+#[test]
+fn b2_task_with_a_cancelled_dependency_is_marked() {
+    let p = Project::new("b2d");
+    p.init();
+    p.start();
+    let dep = p.task("dropped");
+    let out = p.ok(&["add", "task", "After it", "--depends-on", &dep]);
+    let _ = id_from("added", &out);
+    p.ok(&["cancel", &dep, "--reason", "not needed"]);
+    let brief = p.ok(&["brief"]);
+    assert!(brief.contains("[dep cancelled "), "{brief}");
 }
 
 #[test]
