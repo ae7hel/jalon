@@ -114,11 +114,6 @@ jalon/
 ├── Cargo.lock                 Committed; pins the `relate` version
 ├── rust-toolchain.toml        Stable channel, minimum Rust 1.99 (the minimum of `relate` 1.6)
 ├── .gitignore                 Includes `.jalon/`, `target/` and `*.rl.lock` (the lock of a store named with `--store`, SPEC 3.4)
-├── .github/
-│   ├── PULL_REQUEST_TEMPLATE.md   Checklist of section 6
-│   └── workflows/
-│       ├── ci.yml             fmt, clippy, tests on the four targets
-│       └── release.yml        Native build of `jalon` per target, attached to a release
 ├── src/
 │   ├── main.rs                Thin entry point: calls the library, maps errors to exit codes
 │   ├── lib.rs                 Declares the modules below
@@ -238,7 +233,7 @@ git push -u origin feat/m5-take-release          # then open the pull request in
 ### 6.3 Pull requests
 
 - The base is `dev`. One pull request covers one milestone slice or less.
-- The title is in the imperative and cites SPEC sections. The description follows `.github/PULL_REQUEST_TEMPLATE.md`:
+- The title is in the imperative and cites SPEC sections. The description follows this checklist:
 
 ```markdown
 ## What
@@ -266,12 +261,12 @@ None, or the quoted SPEC lines.
 
 ### 6.4 Releases and fixes
 
-- When the milestones to ship are merged and CI is green on `dev`, the owner opens a pull request `dev` into `main`, merges it with a merge commit, and tags `main` with an annotated `vMAJOR.MINOR.PATCH`. The tag triggers `release.yml`. The number follows section 6.6; `Cargo.toml`, `CHANGELOG.md` and the tag always agree.
+- When the milestones to ship are merged and the checks are green on `dev`, the owner opens a pull request `dev` into `main`, merges it with a merge commit, and tags `main` with an annotated `vMAJOR.MINOR.PATCH`. The number follows section 6.6; `Cargo.toml`, `CHANGELOG.md` and the tag always agree. No release workflow is configured at the moment: a tag carries no assets.
 - A defect found on `main` is fixed on `fix/<name>` created from `main`, merged into `main` by the owner, then merged into `dev` by a pull request.
 
 ### 6.5 Repository settings (done by a human)
 
-- `main` and `dev` are protected: a pull request is required, the checks of `ci.yml` on the four targets are required, force-push and deletion are forbidden.
+- `main` and `dev` are protected: a pull request is required, the checks on the four targets are required when CI is configured, force-push and deletion are forbidden.
 - `dev` accepts squash merges only; `main` accepts merge commits only.
 - Merged branches are deleted automatically.
 
@@ -286,7 +281,8 @@ Semantic Versioning, in `Cargo.toml`, in `CHANGELOG.md` and in the tag.
 | A fix with no change to a documented interface | PATCH |
 
 - A release is one commit that bumps the version and adds its `CHANGELOG.md` section, merged `dev` into `main` with a merge commit, then tagged on `main`.
-- The tag is annotated and unique: `git tag -a v1.0.0 -m "Jalon 1.0.0"`. Never move or delete a published tag.
+- The tag is annotated and unique: `git tag -a v0.3.0 -m "Jalon 0.3.0"`. Never move or delete a published tag.
+- While `MAJOR` is `0`, a `MINOR` bump may break a store or a documented interface; a `PATCH` bump is a fix only. `1.0.0` is reached only when SPEC 1 to 12 are implemented, the checks are green on the four targets, the demo store is rebuilt and verified, and at least one full session has run on a second platform by someone other than the author.
 - The schema version of SPEC 3.9 is not the crate version and moves only with a migration.
 - `jalon --version` prints the crate version; `install.sh` reads the newest `v*` tag.
 
@@ -322,7 +318,7 @@ Semantic Versioning, in `Cargo.toml`, in `CHANGELOG.md` and in the tag.
 
 ### 7.4 Continuous integration
 
-`ci.yml` runs on every push to a work branch and on every pull request into `dev` or `main`. It runs `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` on the four targets. A red check blocks the merge.
+No CI workflow is configured in this repository at the moment: the checks run locally on the machine of the author. Before a pull request, run `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`. When a workflow is added again, it must run those three commands on the four targets: Linux x86_64, Linux aarch64, macOS aarch64 and macOS x86_64.
 
 ## 8. Dependencies
 

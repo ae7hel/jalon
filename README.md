@@ -24,13 +24,15 @@ The words `ready`, `blocked`, `doubtful`, `superseded`, `orphan` and `interrupte
 
 ## How it uses Relate
 
+Jalon stores its state in a plain Relate database: there is no Jalon-specific file format and no DSL of its own. Every node and relationship can be read or queried directly with the `relate` CLI; Jalon only adds commands, computed labels (`ready`, `blocked`, `doubtful`, `orphan`, ...) and the event log on top.
+
 - Mode: single file
 - Why this mode: the whole project state is one file, `.jalon/graph.rl`, so it can be committed, copied or shared with `jalon export`, and it survives a cut because writes go through Relate's fsync'd write-ahead log in `full` durability mode. A directory store would spread the state over many files; an in-memory store would lose it at exit. No server is needed: Relate is linked into the `jalon` executable as the Rust library `relate`, and the `relate` program is never started.
 - What the graph models: seven node labels (`Task`, `Decision`, `Process`, `Session`, `File`, `Event`, `Meta`) and seven relationship types (`DEPENDS_ON`, `SUBTASK_OF`, `BASED_ON`, `SUPERSEDES`, `SERVES`, `TOUCHES`, `CREATED`). The graph answers the questions a new session has: what is in progress, what is ready, what is blocked and by what, which decisions hold, which were rejected, which process is an orphan, and what happened, in the event log.
 
 ## Setup and run
 
-Jalon is developed and tested on **Arch Linux (x86_64)** only. macOS and other Linux distributions are supported by the design, but the author has not run them: report what you find on another system.
+I have tested Jalon on **Arch Linux (x86_64)** only. macOS and other Linux distributions are supported by the design, but I have not run them: report what you find on another system.
 
 Jalon is built from source: there are no prebuilt release assets yet. The only requirements are Rust 1.99 or newer (the minimum of `relate` 1.6), a C library and `curl` for the installer. On Arch Linux:
 

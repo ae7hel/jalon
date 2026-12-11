@@ -8,19 +8,30 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A version is `MAJOR.MINOR.PATCH`, released as an annotated Git tag
   `vMAJOR.MINOR.PATCH` on `main`, from a merge commit of `dev`.
-- **MAJOR** — a change that breaks an existing store or a documented
-  interface: the schema version, a command name, an option, an output
-  format, an error code or an exit code.
-- **MINOR** — new behavior that stays compatible: a command, an option, a
-  relationship use, a new section of the brief.
+- While `MAJOR` is `0`, the public interface is not yet frozen: a `MINOR`
+  bump may break a store or a documented interface, and a `PATCH` bump is
+  a fix only. Once `MAJOR` is `1` or higher, the rules below apply.
+- **MAJOR** (>= 1) — a change that breaks an existing store or a
+  documented interface: the schema version, a command name, an option, an
+  output format, an error code or an exit code.
+- **MINOR** (>= 1) — new behavior that stays compatible: a command, an
+  option, a relationship use, a new section of the brief.
 - **PATCH** — a fix with no change to a documented interface.
+- `1.0.0` is reached only when all of these hold: SPEC 1 to 12 implemented,
+  the checks green on the four targets (Linux x86_64, Linux aarch64,
+  macOS aarch64, macOS x86_64), the demo store rebuilt and verified, and
+  at least one full session run on a second platform by someone other than
+  the author.
 - Every release updates `Cargo.toml`, adds a section here, and moves the
   schema version only with a migration (SPEC 3.9). `jalon --version`
   prints the crate version; `install.sh` picks the newest `v*` tag.
 
-## [1.0.0] - 2026-12-11
+## [0.3.0] - 2026-12-11
 
-First stable release, matching SPEC 1 to 12.
+Development build. Not yet 1.0: the core is usable and the brief, the agent
+block and the process wrapper are in place, but I have tested it only on
+Arch Linux (x86_64), so the multi-platform and long-run guarantees of
+SPEC 11 are not yet verified elsewhere.
 
 ### Added
 
