@@ -76,7 +76,7 @@ jalon done t-xxxx --note "green"
 jalon brief
 ```
 
-Commands that write need an active session; `jalon start` creates one. `jalon end --kill` (or `--detach`) closes it and writes `.jalon/graph.rl.bak`. The last tagged build is [`v0.3.1`](https://github.com/ae7hel/jalon/tree/v0.3.1); `git clone --branch v0.3.1 https://github.com/ae7hel/jalon` gets exactly that code. To make your agent run this without being asked, see [Make the agent use it](#make-the-agent-use-it).
+Commands that write need an active session; `jalon start` creates one. `jalon end --kill` (or `--detach`) closes it and writes `.jalon/graph.rl.bak`. The last tagged build is [`v0.3.2`](https://github.com/ae7hel/jalon/tree/v0.3.2); `git clone --branch v0.3.2 https://github.com/ae7hel/jalon` gets exactly that code. To make your agent run this without being asked, see [Make the agent use it](#make-the-agent-use-it).
 
 ### Agent file
 
@@ -220,6 +220,15 @@ jalon file src/foo.rs        # everything that touches a file
 ## Sharing a store
 
 `jalon export PATH` writes a clean copy of the store. `jalon init --from PATH` creates a project from it and keeps its `project_id`; an older schema is migrated on open. `jalon restore` replaces the store with its backup and keeps the previous file as `.jalon/graph.rl.corrupt`.
+
+## Status
+
+- The released version is `0.3.2`, tagged [`v0.3.2`](https://github.com/ae7hel/jalon/tree/v0.3.2). The tag carries no binary: Jalon is installed from source, and there are no release assets.
+- Jalon is **not 1.0.0**. The checks have not run on the four targets, and no second person has run a full session on another platform.
+- `./demo/seed.sh` was replayed on Linux x86_64 and produces the committed demo counts (8 tasks, 4 decisions, 28 events). The committed file is not rebuilt on every run.
+- Verified on **Arch Linux (x86_64)** only. macOS and aarch64 are untested, so the SPEC 11 criteria are claims for those platforms, not results.
+- No CI workflow is configured: the GitHub account cannot start one, and the checks run locally with the commands below.
+- Automated coverage of SPEC 11 is partial: 21 of the 23 criteria have a test; S2 and B1 have none; P1 covers one of its six rows; C4 repeats 40 SIGKILL iterations where the criterion asks for 200. Several error codes of SPEC 9.3 have no direct test either; `AGENTS.md` section 7.4 lists the gaps.
 
 ## Development
 
