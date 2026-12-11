@@ -164,14 +164,14 @@ Times are integers: milliseconds since epoch, UTC.
 | `info` | `--json` | Store location, project id, schema version, counts. |
 | `doctor` | `--agent-file PATH`, `--json` | Health checks, including agent rules detection. |
 | `export` | `PATH` | Copy the store to PATH. |
-| `restore` | `PATH` | Restore the store from a backup/copy. |
+| `restore` | | Replace the store with `.jalon/graph.rl.bak`; the replaced file is kept as `.jalon/graph.rl.corrupt`. |
 
 ### Session commands
 
 | Command | Options | Purpose |
 | --- | --- | --- |
-| `start` | `--model`, `--agent`, `--full`, `--json` | Create a session and print the brief; `--model` and `--agent` default to `unknown`. |
-| `brief` | `--full`, `--session ID`, `--json` | Print the brief. |
+| `start` | `--model`, `--agent`, `--small`, `--full`, `--json` | Create a session and print the brief; `--model` and `--agent` default to `unknown`; `--small` is the default. |
+| `brief` | `--small`, `--full`, `--session ID`, `--json` | Print the brief. |
 | `end` | `--kill`, `--detach`, `--session ID` | End a session. |
 | `ping` | `--session ID` | Update last activity. |
 
@@ -179,21 +179,21 @@ Times are integers: milliseconds since epoch, UTC.
 
 | Command | Options | Purpose |
 | --- | --- | --- |
-| `add task TITLE` | `--body`, `--priority 1\|2\|3`, `--depends-on ID`, `--files PATH...` | Create a task. |
-| `add decision TITLE` | `--body` | Create a decision. |
+| `add task TITLE` | `--body`, `--priority 1\|2\|3`, `--depends-on IDS`, `--parent ID`, `--based-on IDS`, `--files PATHS` | Create a task. |
+| `add decision TITLE` | `--status open\|decided\|rejected`, `--reason`, `--body`, `--based-on IDS`, `--supersedes ID`, `--files PATHS` | Create a decision; `--reason` is required with `decided` and `rejected`. |
 | `set ID` | `--title`, `--body`, `--priority`, `--note`, `--files PATH...` | Edit a node, or add its files. |
 | `take ID` | | Claim a task (becomes in_progress). |
-| `release ID` | | Release a claimed task. |
+| `release ID` | `--note` | Release a claimed task. |
 | `done ID` | `--note`, `--next ID` | Mark a task done. |
 | `cancel ID` | `--reason` | Cancel a task. |
-| `reopen ID` | | Reopen a closed task. |
+| `reopen ID` | `--note` | Reopen a closed task. |
 | `decide ID` | `--reason` | Decide an open decision. |
 | `reject ID` | `--reason` | Reject an open decision. |
-| `supersede ID TITLE` | `--reason` | Replace a decided decision. |
-| `link A B TYPE` | | Add a relationship. |
-| `unlink A B TYPE` | | Remove a relationship. |
-| `archive ID` | | Archive a node. |
-| `unarchive ID` | | Unarchive a node. |
+| `supersede OLD TITLE` | `--reason`, `--body`, `--no-inherit` | Replace a decided decision. |
+| `link FROM RELATIONSHIP TO` | | Add a relationship. |
+| `unlink FROM RELATIONSHIP TO` | | Remove a relationship. |
+| `archive [IDS]` | `--closed`, `--before WHEN` | Archive nodes; IDS or `--closed` is required. |
+| `unarchive IDS` | | Unarchive nodes. |
 
 ### Process commands
 
@@ -227,8 +227,10 @@ Times are integers: milliseconds since epoch, UTC.
 `jalon start` and `jalon brief` print a resume sheet with sections:
 SESSION, PROCESS, DOING, READY, BLOCKED, DECIDED, OPEN, REJECTED, FILES.
 Caps: small (default) and full (`--full`). Truncated sections print a
-`+N more ...` line pointing to the right `list` command. Decisions that
-rest on a cancelled dependency are marked `[doubtful: rests on ...]`.
+`+N more ...` line pointing to the right `list` command. A task with a
+cancelled dependency is marked `[dep cancelled <id>]`. A task or decision
+that rests on a rejected or superseded decision is marked
+`[doubtful: rests on <id>]`.
 
 ## 8. Agent contract (SPEC 10)
 
@@ -373,8 +375,8 @@ the agent back to the brief.
 
 ## 10. Sharing and migration (SPEC 3.8, 3.9)
 
-`jalon export PATH` / `jalon restore PATH` move the store between
-machines. Schema version is checked on open; migration scaffold lives in
+`jalon export PATH` moves the store to another machine and
+`jalon restore` (no argument) brings back `.jalon/graph.rl.bak`. Schema version is checked on open; migration scaffold lives in
 `src/store/mod.rs`. `project_id` is stored in the `Meta` node.
 
 ## 11. Processes (SPEC 7)

@@ -2,8 +2,8 @@
 //! markers, text format and JSON format.
 
 use crate::model::rules::{
-    decision_state, is_blocked, is_doubtful, is_interrupted, is_ready, sort_ready, task_is_open,
-    unblock_count,
+    cancelled_dependency, decision_state, is_blocked, is_doubtful, is_interrupted, is_ready,
+    sort_ready, task_is_open, unblock_count,
 };
 use crate::model::{DecisionRec, ProcessRec, SessionRec, Snapshot, TaskRec};
 use crate::output::{self, age, brief_line, clock};
@@ -46,9 +46,9 @@ pub const FULL: Caps = Caps {
 pub struct Brief {
     pub previous: Option<(SessionRec, &'static str)>,
     pub processes: Vec<(String, ProcessRec, Option<String>)>,
-    pub doing: Vec<(TaskRec, Option<String>)>,
-    pub ready: Vec<(TaskRec, usize, Option<String>)>,
-    pub blocked: Vec<(TaskRec, Vec<String>)>,
+    pub doing: Vec<(TaskRec, Option<String>, Option<String>)>,
+    pub ready: Vec<(TaskRec, usize, Option<String>, Option<String>)>,
+    pub blocked: Vec<(TaskRec, Vec<String>, Option<String>)>,
     pub decided: Vec<(DecisionRec, Option<String>)>,
     pub open: Vec<(DecisionRec, Option<String>)>,
     pub rejected: Vec<(DecisionRec, Option<String>)>,
@@ -135,7 +135,7 @@ pub fn build(
             .then(a.created_at.cmp(&b.created_at))
             .then(a.id.cmp(&b.id))
     });
-    let doing: Vec<(TaskRec, Option<String>)> = doing
+    let doing: Vec<(TaskRec, Option<String>, Option<String>)> = doing
         .into_iter()
         .map(|t| {
             let mark = if is_doubtful(snap, &t.id) {
@@ -143,7 +143,8 @@ pub fn build(
             } else {
                 None
             };
-            (t, mark)
+            let cancelled = cancelled_dependency(snap, &t);
+            (t, mark, cancelled)
         })
         .collect();
 
@@ -154,7 +155,7 @@ pub fn build(
         .cloned()
         .collect();
     sort_ready(snap, &mut ready);
-    let ready: Vec<(TaskRec, usize, Option<String>)> = ready
+    let ready: Vec<(TaskRec, usize, Option<String>, Option<String>)> = ready
         .into_iter()
         .map(|t| {
             let count = unblock_count(snap, &t.id);
@@ -163,7 +164,8 @@ pub fn build(
             } else {
                 None
             };
-            (t, count, mark)
+            let cancelled = cancelled_dependency(snap, &t);
+            (t, count, mark, cancelled)
         })
         .collect();
 
@@ -179,7 +181,7 @@ pub fn build(
             .then(a.created_at.cmp(&b.created_at))
             .then(a.id.cmp(&b.id))
     });
-    let blocked: Vec<(TaskRec, Vec<String>)> = blocked
+    let blocked: Vec<(TaskRec, Vec<String>, Option<String>)> = blocked
         .into_iter()
         .map(|t| {
             let waits: Vec<String> = snap
@@ -191,7 +193,8 @@ pub fn build(
                         .unwrap_or(true)
                 })
                 .collect();
-            (t, waits)
+            let cancelled = cancelled_dependency(snap, &t);
+            (t, waits, cancelled)
         })
         .collect();
 
@@ -249,7 +252,7 @@ pub fn build(
         })
         .collect();
 
-    let doing_ids: Vec<String> = doing.iter().map(|(t, _)| t.id.clone()).collect();
+    let doing_ids: Vec<String> = doing.iter().map(|(t, _, _)| t.id.clone()).collect();
     let mut files: Vec<String> = Vec::new();
     for id in doing_ids {
         for path in snap.out(&id, crate::store::schema::TOUCHES) {
@@ -277,6 +280,22 @@ fn marker(mark: &Option<String>) -> String {
     match mark {
         Some(id) => format!(" {}", output::marker(&format!("[doubtful: rests on {id}]"))),
         None => String::new(),
+    }
+}
+
+fn dep_marker(dep: &Option<String>) -> String {
+    match dep {
+        Some(id) => format!(" {}", output::marker(&format!("[dep cancelled {id}]"))),
+        None => String::new(),
+    }
+}
+
+/// A task line carries one marker: doubtful wins over a cancelled dependency.
+fn task_marker(mark: &Option<String>, dep: &Option<String>) -> String {
+    if mark.is_some() {
+        marker(mark)
+    } else {
+        dep_marker(dep)
     }
 }
 
@@ -357,7 +376,7 @@ pub fn render_text(brief: &Brief, caps: Caps) -> Rendered {
     }
 
     let shown = brief.doing.len().min(caps.doing);
-    for (t, mark) in brief.doing.iter().take(shown) {
+    for (t, mark, dep) in brief.doing.iter().take(shown) {
         let note = if t.progress_note.is_empty() {
             String::new()
         } else {
@@ -371,7 +390,7 @@ pub fn render_text(brief: &Brief, caps: Caps) -> Rendered {
                 output::priority(t.priority),
                 t.title,
                 note,
-                marker(mark)
+                task_marker(mark, dep)
             ),
         ));
     }
@@ -384,7 +403,7 @@ pub fn render_text(brief: &Brief, caps: Caps) -> Rendered {
     }
 
     let shown = brief.ready.len().min(caps.ready);
-    for (t, count, mark) in brief.ready.iter().take(shown) {
+    for (t, count, mark, dep) in brief.ready.iter().take(shown) {
         let unblocks = if *count > 0 {
             format!(" {}", output::unblocks(*count))
         } else {
@@ -398,7 +417,7 @@ pub fn render_text(brief: &Brief, caps: Caps) -> Rendered {
                 output::priority(t.priority),
                 t.title,
                 unblocks,
-                marker(mark)
+                task_marker(mark, dep)
             ),
         ));
     }
@@ -411,11 +430,11 @@ pub fn render_text(brief: &Brief, caps: Caps) -> Rendered {
     }
 
     let shown = brief.blocked.len().min(caps.blocked);
-    for (t, waits) in brief.blocked.iter().take(shown) {
+    for (t, waits, dep) in brief.blocked.iter().take(shown) {
         lines.push(brief_line(
             "BLOCKED",
             &format!(
-                "{} {} {} | waits for {}",
+                "{} {} {} | waits for {}{}",
                 output::id(&t.id),
                 output::priority(t.priority),
                 t.title,
@@ -423,7 +442,8 @@ pub fn render_text(brief: &Brief, caps: Caps) -> Rendered {
                     .iter()
                     .map(|wait| output::id(wait))
                     .collect::<Vec<_>>()
-                    .join(", ")
+                    .join(", "),
+                dep_marker(dep)
             ),
         ));
     }
@@ -541,7 +561,7 @@ pub fn render_json(brief: &Brief, caps: Caps, session: Option<&SessionRec>) -> s
     let doing: Vec<serde_json::Value> = brief
         .doing
         .iter()
-        .map(|(t, mark)| {
+        .map(|(t, mark, _dep)| {
             serde_json::json!({
                 "id": t.id, "priority": t.priority, "title": t.title,
                 "progress_note": t.progress_note, "doubtful": mark,
@@ -551,7 +571,7 @@ pub fn render_json(brief: &Brief, caps: Caps, session: Option<&SessionRec>) -> s
     let ready: Vec<serde_json::Value> = brief
         .ready
         .iter()
-        .map(|(t, count, mark)| {
+        .map(|(t, count, mark, _dep)| {
             serde_json::json!({
                 "id": t.id, "priority": t.priority, "title": t.title,
                 "unblocks": count, "doubtful": mark,
@@ -561,7 +581,7 @@ pub fn render_json(brief: &Brief, caps: Caps, session: Option<&SessionRec>) -> s
     let blocked: Vec<serde_json::Value> = brief
         .blocked
         .iter()
-        .map(|(t, waits)| {
+        .map(|(t, waits, _dep)| {
             serde_json::json!({
                 "id": t.id, "priority": t.priority, "title": t.title, "waits_for": waits,
             })

@@ -30,7 +30,7 @@ Session context is volatile; project state is not. The state lives in a durable 
 - No web interface: Jalon is a terminal tool.
 - No sprints, estimates or assignees: humans and agents have the same rights.
 - No contradiction detection: coherence comes from showing the agent the active, rejected and superseded decisions.
-- No server, daemon, accounts or cloud sync. The store and every command work offline; the only network access is `jalon update` and `install.sh`, which download a release.
+- No server, daemon, accounts or cloud sync. The store, every command and `install.sh` work offline; no code path opens a network connection.
 - No merging of two stores.
 - No deletion of data.
 - No native Windows support: Jalon runs on Windows through WSL.
@@ -554,7 +554,6 @@ An error prints two lines on standard error: `error: <what went wrong>` and `fix
 | `file_exists` | The target file or store already exists |
 | `backup_missing` | `restore` finds no backup |
 | `process_error` | A process could not be ended or adopted |
-| `update_failed` | `jalon update` could not read the release or its installer |
 
 ### 9.4 Store commands
 
@@ -642,11 +641,9 @@ These commands need no store and change no graph.
 | --- | --- | --- |
 | `jalon help [COMMAND...]` | | Prints the general help, or the help of a command and its subcommands, and exits 0. `jalon <command> --help` prints the same text. |
 | `jalon completions SHELL` | `--json` | Prints the completion script of `bash`, `zsh` or `fish` on standard output. Any other shell is refused with `invalid_value`. The script lists every command and every option of this specification. |
-| `jalon update` | `--check`, `--json` | Downloads the official `install.sh` with `curl` and runs it with `--update`, so the script verifies the checksum and installs the newer release. `--check` only reads the latest release tag and reports whether it is newer; it changes nothing. The executable links no HTTP client. |
+| `jalon update` | `--check`, `--json` | Prints how to update a source installation: `git pull`, then `./install.sh`. `--check` prints the installed version and the same path. It changes nothing and reaches no network. |
 
-`install.sh` at the root of the repository installs a release without Rust: `sh install.sh [--version TAG] [--install-dir DIR] [--no-completion] [--update]`. It reads `uname` to choose the asset of the platform, downloads `jalon-<target>` and `jalon-<target>.sha256` from the release, refuses a checksum mismatch, installs the executable into `~/.local/bin` or `--install-dir`, and adds one completion block to the profile of `bash` or `zsh`, or the completion file of `fish`. Running it twice leaves one block.
-
-The same script serves the local loop and the end of an installation. `--local` builds the clone with `cargo build --release` and installs that build without network or checksum; `--local --no-build` installs `target/release/jalon` as it is, which is the fast loop while developing. `--uninstall` removes the executable of `--install-dir` and the completion block and files of `bash`, `zsh` and `fish`, and touches no store. Environment variables: `JALON_REPO`, `JALON_INSTALL_DIR`, `JALON_SOURCE_DIR`, `JALON_DOWNLOAD_BASE`, `JALON_LATEST_URL`, `JALON_SHELL`, `JALON_RC_FILE`, `JALON_TARGET`.
+`install.sh` at the root of the repository builds the clone and installs it: `sh install.sh [--install-dir DIR] [--no-build] [--no-completion] [--uninstall]`. It runs `cargo build --release`, installs `target/release/jalon` into `~/.local/bin` or `--install-dir`, and adds one completion block to the profile of `bash` or `zsh`, or the completion file of `fish`. `--no-build` installs `target/release/jalon` as it is, which is the fast loop while developing. Running it twice leaves one block. `--uninstall` removes the executable of `--install-dir` and the completion block and files, and touches no store. It reaches no network. Environment variables: `JALON_INSTALL_DIR`, `JALON_SOURCE_DIR`, `JALON_SHELL`, `JALON_RC_FILE`.
 
 ### 9.12 Colors
 
@@ -761,8 +758,8 @@ A build conforms to this specification when every criterion below holds on each 
 | Database | The `relate` crate from crates.io, version 1.6, used through its library interface only (section 3.1). The exact version is pinned in `Cargo.lock` |
 | Queries | Cypher, with every value passed as a bound parameter. No value is ever concatenated into query text |
 | Dependencies | `relate`, `clap` (command-line parsing and `--help`), `serde_json` (JSON output), `rand` (ids), `libc` (locking, sessions, process groups, signals) and `sysinfo` (process existence, start time, memory, CPU time and machine boot time). No other dependency |
-| Execution model | Synchronous code. No async runtime and no network library: `jalon update` runs the system `curl` on the official install script, and nothing else reaches the network |
-| Installation | `install.sh` downloads the release asset of the platform, verifies its sha256 checksum and installs it, with the shell completion; `--local` installs the build of a clone instead, and `--uninstall` removes both |
+| Execution model | Synchronous code. No async runtime and no network library: no code path opens a network connection |
+| Installation | `install.sh` builds the clone with `cargo build --release`, installs the executable with the shell completion; `--no-build` installs the existing build, and `--uninstall` removes both |
 | Crate and executable | Both named `jalon`. Each target is built with `cargo build --release` on a machine of that target, without cross-compilation |
 | Tests | Every criterion of section 11 is an automated integration test run by `cargo test` on each target |
 | License | MIT |
