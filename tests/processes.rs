@@ -85,15 +85,38 @@ fn p3_end_kill_ends_every_process_of_the_session() {
     );
 }
 
+/// Starts `sleep 30` detached and returns its id and pid once the pid is
+/// recorded (a `run --detach` returns only then, SPEC 7.1).
+fn detached_sleep(p: &Project) -> (String, i64) {
+    let out = p.ok(&["run", "--detach", "--", "sleep", "30"]);
+    let id = common::id_from("started", &out);
+    let pid = wait_for_pid(p);
+    (id, pid)
+}
+
+/// SPEC 7.2 row 1: the stored boot time is older than the current one by more
+/// than 60 seconds, so the machine restarted and the process is `lost`.
 #[test]
-fn p1_a_dead_pid_becomes_lost() {
-    let p = Project::new("p1");
+fn p1_row1_a_machine_restart_makes_the_process_lost() {
+    let p = Project::new("p1r1");
     p.init();
     p.start();
-    p.ok(&["run", "--detach", "--", "sleep", "30"]);
-    let pid = wait_for_pid(&p);
-    // Kill the supervisor first, then the command: nothing records an exit,
-    // which is the signature of a cut (SPEC 7.2 row 2).
+    let (id, pid) = detached_sleep(&p);
+    common::set_boot_time(&p, &id, 1);
+    let out = p.ok(&["reconcile"]);
+    assert!(out.contains(&format!("{id} running -> lost")), "{out}");
+    assert!(p.ok(&["list", "--type", "process"]).contains("lost"));
+    common::hard_kill(pid);
+}
+
+/// SPEC 7.2 row 2: the PID does not exist, the signature of a cut.
+#[test]
+fn p1_row2_a_dead_pid_becomes_lost() {
+    let p = Project::new("p1r2");
+    p.init();
+    p.start();
+    let (id, pid) = detached_sleep(&p);
+    // Kill the supervisor first, then the command: nothing records an exit.
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).expect("stat");
     let rest = stat.rsplit(')').next().expect("fields");
     let ppid: i64 = rest
@@ -103,15 +126,79 @@ fn p1_a_dead_pid_becomes_lost() {
         .expect("ppid");
     for target in [ppid, pid] {
         if target > 1 {
-            std::process::Command::new("kill")
-                .args(["-9", &target.to_string()])
-                .status()
-                .expect("kill");
+            common::hard_kill(target);
         }
     }
     assert!(wait_until(3000, || p.ok(&["reconcile"]).contains("lost")));
     let listed = p.ok(&["list", "--type", "process"]);
-    assert!(listed.contains("lost"), "{listed}");
+    assert!(listed.contains(&format!("{id} lost")), "{listed}");
+}
+
+/// SPEC 7.2 row 3: the PID exists but its start time moved by 3 seconds or
+/// more, so another program now owns the pid.
+#[test]
+fn p1_row3_a_reused_pid_becomes_lost() {
+    let p = Project::new("p1r3");
+    p.init();
+    p.start();
+    let (id, pid) = detached_sleep(&p);
+    common::set_proc_start(&p, &id, 1);
+    let out = p.ok(&["reconcile"]);
+    assert!(out.contains(&format!("{id} running -> lost")), "{out}");
+    common::hard_kill(pid);
+}
+
+/// SPEC 7.2 row 4: alive and matching, the owning session is `active`.
+#[test]
+fn p1_row4_a_live_process_with_an_active_session_is_kept() {
+    let p = Project::new("p1r4");
+    p.init();
+    p.start();
+    let (id, _pid) = detached_sleep(&p);
+    let out = p.ok(&["reconcile"]);
+    assert!(!out.contains("lost"), "{out}");
+    let listed = p.ok(&["list", "--type", "process"]);
+    assert!(listed.contains(&format!("{id} running")), "{listed}");
+    p.ok(&["kill", &id]);
+}
+
+/// SPEC 7.2 row 5: alive and matching, `detached` is true.
+#[test]
+fn p1_row5_a_detached_live_process_is_kept() {
+    let p = Project::new("p1r5");
+    p.init();
+    p.start();
+    let (id, _pid) = detached_sleep(&p);
+    p.ok(&["end", "--detach"]);
+    let out = p.ok(&["reconcile"]);
+    assert!(!out.contains("lost"), "{out}");
+    let listed = p.ok(&["list", "--type", "process"]);
+    assert!(listed.contains(&format!("{id} running")), "{listed}");
+    p.start();
+    p.ok(&["kill", &id]);
+}
+
+/// SPEC 7.2 row 6: alive, matching, not detached, and the owning session is
+/// `interrupted`: the store keeps `running` and the brief calls it an orphan.
+#[test]
+fn p1_row6_an_interrupted_session_leaves_a_live_process_an_orphan() {
+    let p = Project::new("p1r6");
+    p.init();
+    p.start();
+    let (id, _pid) = detached_sleep(&p);
+    // A staleness of 0 minutes makes the just-started session interrupted.
+    let stale: [(&str, &str); 1] = [("JALON_STALE_MINUTES", "0")];
+    let out = p.output_with_env(&["reconcile"], &stale);
+    assert!(out.status.success(), "{out:?}");
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    assert!(text.contains(&format!("{id} orphan")), "{text}");
+    let listed = p.ok(&["list", "--type", "process"]);
+    assert!(listed.contains(&format!("{id} running")), "{listed}");
+    let brief = p.output_with_env(&["brief"], &stale);
+    assert!(brief.status.success(), "{brief:?}");
+    let brief = String::from_utf8_lossy(&brief.stdout).to_string();
+    assert!(brief.contains("ORPHAN"), "{brief}");
+    p.ok(&["kill", &id]);
 }
 
 #[test]

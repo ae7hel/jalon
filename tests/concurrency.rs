@@ -99,21 +99,28 @@ fn c3_lock_timeout_exits_four_and_is_retryable() {
 }
 
 #[test]
-fn c4_sigkill_leaves_a_valid_store() {
+fn c4_two_hundred_sigkills_leave_a_valid_store() {
     let p = Project::new("c4");
     p.init();
     p.start();
-    for i in 0..40 {
+    let mut acknowledged: Vec<String> = Vec::new();
+    for i in 0..200 {
+        let title = format!("killed {i}");
         let mut child = p
             .command()
-            .args(["add", "task", &format!("killed {i}")])
+            .args(["add", "task", &title])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
             .expect("spawn");
-        std::thread::sleep(std::time::Duration::from_millis((i % 7) as u64));
+        // A different delay in each iteration, so the kill lands in the
+        // argument parsing, the transaction and the checkpoint in turn.
+        std::thread::sleep(std::time::Duration::from_millis((i % 17) as u64));
         let _ = child.kill();
-        let _ = child.wait();
+        let status = child.wait().expect("wait");
+        if status.success() {
+            acknowledged.push(title);
+        }
         let output = p.output(&["info"]);
         assert!(
             output.status.success(),
@@ -121,8 +128,15 @@ fn c4_sigkill_leaves_a_valid_store() {
             String::from_utf8_lossy(&output.stderr)
         );
     }
+    // All or none of the killed command, and every acknowledged change.
     let lines = p.list(&["--limit", "1000"]);
-    assert!(lines.len() <= 40);
+    assert!(lines.len() <= 200, "{} tasks", lines.len());
+    for title in &acknowledged {
+        assert!(
+            lines.iter().any(|l| l.ends_with(title)),
+            "the acknowledged task {title:?} is missing from the store"
+        );
+    }
 }
 
 #[test]

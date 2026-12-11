@@ -28,6 +28,29 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   builds a local clone, and `jalon update` only prints how to update from
   source.
 
+## [0.3.3] - 2026-12-11
+
+Patch release: no interface changed. It adds the missing SPEC 11 and
+error-code tests and fixes the brief overflow lines.
+
+### Added
+
+- Tests for every criterion of SPEC 11: S1, S2, C1 to C5, P1 to P3, B1,
+  B2, R1 to R5, O1, O2 and E1 to E3, plus a direct test for each error
+  code of SPEC 9.3.
+- P1 covers all six reconciliation rows, C4 repeats 200 SIGKILL
+  iterations, S2 checks that a newer schema version is refused and the
+  store is untouched, B1 seeds 1 000 tasks, 200 decisions and 10 000
+  events, and B1 measures the 500 ms budget of SPEC 11 on an optimized
+  binary (`cargo test --release --test brief b1`); a debug build allows
+  2000 ms there.
+
+### Fixed
+
+- The overflow lines of the brief start with `+` for `DECIDED`, `OPEN` and
+  `REJECTED` as well, as SPEC 8.1 requires; only `READY` and the other task
+  sections printed the sign.
+
 ## [0.3.2] - 2026-12-11
 
 Patch release: no interface changed. It fixes `jalon help` and removes the

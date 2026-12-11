@@ -476,7 +476,7 @@ pub fn render_text(brief: &Brief, caps: Caps) -> Rendered {
     if brief.decided.len() > shown {
         more.push(("DECIDED".to_string(), brief.decided.len() - shown));
         lines.push(format!(
-            "{} more DECIDED: jalon list --type decision --status decided",
+            "+{} more DECIDED: jalon list --type decision --status decided",
             brief.decided.len() - shown
         ));
     }
@@ -491,7 +491,7 @@ pub fn render_text(brief: &Brief, caps: Caps) -> Rendered {
     if brief.open.len() > shown {
         more.push(("OPEN".to_string(), brief.open.len() - shown));
         lines.push(format!(
-            "{} more OPEN: jalon list --type decision --status open",
+            "+{} more OPEN: jalon list --type decision --status open",
             brief.open.len() - shown
         ));
     }
@@ -517,7 +517,7 @@ pub fn render_text(brief: &Brief, caps: Caps) -> Rendered {
     if brief.rejected.len() > shown {
         more.push(("REJECTED".to_string(), brief.rejected.len() - shown));
         lines.push(format!(
-            "{} more REJECTED: jalon list --type decision --status rejected",
+            "+{} more REJECTED: jalon list --type decision --status rejected",
             brief.rejected.len() - shown
         ));
     }
