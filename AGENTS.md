@@ -320,7 +320,7 @@ Semantic Versioning, in `Cargo.toml`, in `CHANGELOG.md` and in the tag.
 
 No CI workflow is configured in this repository at the moment: the checks run locally on the machine of the author. Before a pull request, run `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`. When a workflow is added again, it must run those three commands on the four targets: Linux x86_64, Linux aarch64, macOS aarch64 and macOS x86_64.
 
-Coverage gaps at the moment: S2 and B1 have no test, P1 covers one of its six rows, and C4 repeats 40 SIGKILL iterations where SPEC 11 asks for 200. Several error codes of SPEC 9.3 have no direct test either (`schema_unsupported`, `store_busy`, `no_session`, `several_sessions`, `wrong_type`, `open_child`, `not_archivable`, `outside_root`, `process_error`). No platform other than Linux x86_64 has been run.
+Coverage at the moment: every criterion of SPEC 11 has a test, and every error code of SPEC 9.3 has a direct one. B1 measures the 500 ms of SPEC 11 on an optimized binary, so it is run with `cargo test --release --test brief b1`; a debug build runs Relate unoptimized and gets a 2000 ms budget instead. No platform other than Linux x86_64 has been run.
 
 ## 8. Dependencies
 
