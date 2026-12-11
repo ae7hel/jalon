@@ -76,7 +76,7 @@ jalon done t-xxxx --note "green"
 jalon brief
 ```
 
-Commands that write need an active session; `jalon start` creates one. `jalon end --kill` (or `--detach`) closes it and writes `.jalon/graph.rl.bak`. The last tagged build is [`v0.3.2`](https://github.com/ae7hel/jalon/tree/v0.3.2); `git clone --branch v0.3.2 https://github.com/ae7hel/jalon` gets exactly that code. To make your agent run this without being asked, see [Make the agent use it](#make-the-agent-use-it).
+Commands that write need an active session; `jalon start` creates one. `jalon end --kill` (or `--detach`) closes it and writes `.jalon/graph.rl.bak`. The last tagged build is [`v0.3.3`](https://github.com/ae7hel/jalon/tree/v0.3.3); `git clone --branch v0.3.3 https://github.com/ae7hel/jalon` gets exactly that code. To make your agent run this without being asked, see [Make the agent use it](#make-the-agent-use-it).
 
 ### Agent file
 
@@ -223,7 +223,7 @@ jalon file src/foo.rs        # everything that touches a file
 
 ## Status
 
-- The released version is `0.3.2`, tagged [`v0.3.2`](https://github.com/ae7hel/jalon/tree/v0.3.2). The tag carries no binary: Jalon is installed from source, and there are no release assets.
+- The released version is `0.3.3`, tagged [`v0.3.3`](https://github.com/ae7hel/jalon/tree/v0.3.3). The tag carries no binary: Jalon is installed from source, and there are no release assets.
 - Jalon is **not 1.0.0**. The checks have not run on the four targets, and no second person has run a full session on another platform.
 - `./demo/seed.sh` was replayed on Linux x86_64 and produces the committed demo counts (8 tasks, 4 decisions, 28 events). The committed file is not rebuilt on every run.
 - Verified on **Arch Linux (x86_64)** only. macOS and aarch64 are untested, so the SPEC 11 criteria are claims for those platforms, not results.
